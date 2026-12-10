@@ -492,5 +492,8 @@
     requestAnimationFrame(step);
   }
 
-  lever();
+  // Bấm nút trước khi vào ca: đây là lần chạm-nhấc đầu tiên, đủ để iPhone/iPad mở tiếng
+  // ngay từ bước nhận đơn (kéo cần gạt thôi thì Safari không cho mở tiếng).
+  renderLever(0);
+  tell('Ca đêm sắp bắt đầu. Bật tiếng điện thoại rồi bấm <b>Vào ca</b>.', 'Vào ca', () => { S.unlock(); lever(); });
 }

@@ -22,9 +22,20 @@ window.SFX = (() => {
   }
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
+  // iOS Safari chỉ mở tiếng trong một thao tác chạm-nhấc / bấm. Thử mở ở mọi lần chạm,
+  // kèm phát một mẫu im lặng (cách mở khoá chắc chắn nhất trên iPhone/iPad).
+  function unlock() {
+    if (!ctx) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch (e) {}
+  }
+  ['pointerdown', 'touchstart', 'touchend', 'pointerup', 'click', 'keydown'].forEach(ev =>
+    addEventListener(ev, () => { if (ctx && ctx.state !== 'running') unlock(); }, { capture: true, passive: true }));
+
   function play(n, start = 0, dur, { v = 1, rate = 1, fade = 0.05, delay = 0, lp = 0 } = {}) {
     if (!ctx || !buf[n]) return;
-    if (ctx.state === 'suspended') ctx.resume();
+    // Tiếng chưa mở thì bỏ qua, không xếp hàng: tránh cả loạt tiếng cũ phát dồn ở bước sau.
+    if (ctx.state !== 'running') { unlock(); return; }
     const b = buf[n], len = Math.min(dur ?? b.duration, b.duration - start);
     const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + delay;
     s.buffer = b; s.playbackRate.value = rate * 0.88;
@@ -38,7 +49,7 @@ window.SFX = (() => {
   }
 
   return {
-    unlock() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    unlock,
     // cần gạt
     ratchet() { play('ratchet', pick([0.08, 0.48, 0.88]), 0.16, { v: 0.35, rate: 0.8 + Math.random() * 0.12, fade: 0.05 }); },
     clunk() { play('lever', 0.05, 0.9, { v: 1 }); },
@@ -67,8 +78,7 @@ window.SFX = (() => {
     flap() { play('flaps', pick([0.1, 1.1, 2.1]), 0.5, { v: 0.9, fade: 0.15 }); },
     // băng keo: phát vòng đoạn kéo băng keo, to nhỏ và nhanh chậm theo tốc độ vuốt
     tape() {
-      if (!ctx || !buf.tape) return { speed() {}, stop() {} };
-      if (ctx.state === 'suspended') ctx.resume();
+      if (!ctx || !buf.tape || ctx.state !== 'running') { unlock(); return { speed() {}, stop() {} }; }
       const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
       s.buffer = buf.tape; s.loop = true; s.loopStart = 0.3; s.loopEnd = 4.2;
       g.gain.value = 0; s.connect(g).connect(out); s.start(t, 0.3);
