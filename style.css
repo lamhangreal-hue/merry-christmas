@@ -155,7 +155,7 @@ button{font:inherit}
 @keyframes hintdown{50%{transform:translateY(26px)}}
 .lever.done .m-arrow,.lever.held .m-arrow{opacity:0}
 
-.feed{position:absolute;z-index:1;left:9%;right:9%;top:calc(100% - 22px);height:calc(var(--vh)*80);clip-path:inset(0 calc(var(--vw)*-200) calc(var(--vh)*-200) calc(var(--vw)*-200))}
+.feed{position:absolute;z-index:1;pointer-events:none;left:9%;right:9%;top:calc(100% - 22px);height:calc(var(--vh)*80);clip-path:inset(0 calc(var(--vw)*-200) calc(var(--vh)*-200) calc(var(--vw)*-200))}
 .feed.free{clip-path:none}
 .paper{position:relative;z-index:4;width:100%;transform:translateY(-101%);touch-action:none;cursor:grab;transform-origin:50% 0}
 .paper .bill{pointer-events:none;filter:drop-shadow(0 4px 0 #0004)}
@@ -332,7 +332,8 @@ button{font:inherit}
 .arrive .code{display:inline-block;margin-top:14px;padding:6px 14px;border:3px solid var(--outline);background:var(--cream);color:var(--outline);border-radius:999px;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
 
 /* footer */
-.bottom{display:grid;gap:14px;padding-top:10px;min-height:124px;align-content:end}
+.bottom{position:relative;z-index:25;pointer-events:none;display:grid;gap:14px;padding-top:10px;min-height:124px;align-content:end}
+.bottom .act,.bottom .hold{pointer-events:auto}
 .say{margin:0;text-align:center;font-size:17px;line-height:1.45;color:var(--ink);text-wrap:pretty;min-height:2.9em}
 .say b{color:var(--sun)}
 .act{min-height:56px;border:4px solid var(--outline);border-radius:18px;background:var(--red);color:#fff;font:800 20px/1 var(--display);
@@ -415,3 +416,5 @@ button{font:inherit}
   background:var(--night);color:var(--ink);font:800 26px/1.2 var(--display)}
 .turn span{font:16px/1.5 var(--body);color:var(--mute)}
 @media (orientation:landscape) and (pointer:coarse){.turn{display:grid}}
+
+.feed .paper{pointer-events:auto}

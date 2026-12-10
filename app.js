@@ -528,7 +528,7 @@
     hold.addEventListener('touchcancel', () => release());
     hold.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
     // Chuột / bút: pointer events. Bỏ qua pointer kiểu touch vì đã xử lý ở trên.
-    hold.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); hold.setPointerCapture?.(e.pointerId); press(); };
+    hold.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch {} press(); };
     hold.onpointerup = e => { if (e.pointerType !== 'touch') release(); };
     hold.onpointercancel = e => { if (e.pointerType !== 'touch') release(); };
     hold.oncontextmenu = e => e.preventDefault();
