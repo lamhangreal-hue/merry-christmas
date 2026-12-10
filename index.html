@@ -6,6 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ca đóng gói">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Chỉ hai khung: iPhone 16 Pro Max (440 x 956) và iPad Pro 13" M5 (1032 x 1376, vẽ ở 600px rồi phóng to).
    Kích thước khoá một lần khi máy đang dọc, sau đó không đổi dù thanh Safari co giãn hay xoay máy. */
@@ -39,7 +43,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Baloo+2:wght@800&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="floor" aria-hidden="true"></div>
@@ -150,10 +154,25 @@
   <footer class="bottom">
     <p class="say" id="say" aria-live="polite"></p>
     <button class="act" id="act" type="button" hidden></button>
+    <button class="hold" id="hold" type="button" aria-label="Ấn giữ vân tay để vào ca" hidden>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="h-pad" cx="50" cy="50" r="40"/>
+        <circle class="h-track" cx="50" cy="50" r="44"/>
+        <circle class="h-fill" cx="50" cy="50" r="44" transform="rotate(-90 50 50)"/>
+        <g class="h-print">
+          <path d="M33 37a20 20 0 0 1 34 0"/>
+          <path d="M31 50a19 19 0 0 1 38 0c0 6-1 11-3 15"/>
+          <path d="M35 63c-1-4-1-8-1-13"/>
+          <path d="M39 50a11 11 0 0 1 22 0c0 8-1 14-4 20"/>
+          <path d="M44 70c-1-5-1-12-1-20a7 7 0 0 1 14 0"/>
+          <path d="M50 50c0 9 0 16-2 22"/>
+        </g>
+      </svg>
+    </button>
   </footer>
 </div>
-<script src="config.js?v=3"></script>
-<script src="sfx.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="sfx.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

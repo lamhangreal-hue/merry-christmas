@@ -495,5 +495,37 @@
   // Bấm nút trước khi vào ca: đây là lần chạm-nhấc đầu tiên, đủ để iPhone/iPad mở tiếng
   // ngay từ bước nhận đơn (kéo cần gạt thôi thì Safari không cho mở tiếng).
   renderLever(0);
-  tell('Ca đêm sắp bắt đầu. Bật tiếng điện thoại rồi bấm <b>Vào ca</b>.', 'Vào ca', () => { S.unlock(); lever(); });
+  startShift();
+
+  // Ấn giữ vân tay để vào ca. Giữ đủ lâu thì vòng chuyển xanh; lúc thả tay
+  // (touchend/pointerup) Safari mới cho mở tiếng, nên vào ca ngay khi thả.
+  function startShift() {
+    const hold = $('hold'), HOLD = reduce ? 400 : 900;
+    let timer = 0, ok = false, down = false;
+    tell('Ca đêm sắp bắt đầu. Bật tiếng điện thoại rồi <b>ấn giữ vân tay</b> để vào ca.');
+    hold.hidden = false;
+    const press = () => {
+      if (ok || down) return;
+      down = true; S.unlock(); hold.classList.add('holding'); buzz(8);
+      timer = setTimeout(() => {
+        ok = true; hold.classList.remove('holding'); hold.classList.add('ok'); buzz([20, 40, 20]);
+        tell('Đã nhận vân tay. <b>Thả tay</b> để vào ca.');
+      }, HOLD);
+    };
+    const release = async () => {
+      if (!down) return;
+      down = false; clearTimeout(timer);
+      if (!ok) { hold.classList.remove('holding'); tell('Giữ <b>lâu hơn</b> một chút, tới khi vòng sáng chạy kín.'); return; }
+      S.unlock(); hold.classList.add('gone');
+      hold.onpointerdown = hold.onpointerup = hold.onpointercancel = hold.onkeydown = hold.onkeyup = null;
+      await wait(80); S.beepOk();
+      await wait(140); hold.hidden = true; lever();
+    };
+    hold.onpointerdown = e => { e.preventDefault(); hold.setPointerCapture?.(e.pointerId); press(); };
+    hold.onpointerup = release;
+    hold.onpointercancel = release;
+    hold.oncontextmenu = e => e.preventDefault();
+    hold.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); press(); } };
+    hold.onkeyup = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); release(); } };
+  }
 }
