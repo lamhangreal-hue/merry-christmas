@@ -521,9 +521,16 @@
       await wait(80); S.beepOk();
       await wait(140); hold.hidden = true; lever();
     };
-    hold.onpointerdown = e => { e.preventDefault(); hold.setPointerCapture?.(e.pointerId); press(); };
-    hold.onpointerup = release;
-    hold.onpointercancel = release;
+    // Cảm ứng: dùng thẳng touch events và chặn mặc định, để iOS không bật kính lúp / chọn chữ /
+    // menu khi giữ lâu (những cử chỉ đó làm Safari huỷ lần chạm giữa chừng bằng pointercancel).
+    hold.addEventListener('touchstart', e => { e.preventDefault(); press(); }, { passive: false });
+    hold.addEventListener('touchend', e => { e.preventDefault(); release(); }, { passive: false });
+    hold.addEventListener('touchcancel', () => release());
+    hold.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    // Chuột / bút: pointer events. Bỏ qua pointer kiểu touch vì đã xử lý ở trên.
+    hold.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); hold.setPointerCapture?.(e.pointerId); press(); };
+    hold.onpointerup = e => { if (e.pointerType !== 'touch') release(); };
+    hold.onpointercancel = e => { if (e.pointerType !== 'touch') release(); };
     hold.oncontextmenu = e => e.preventDefault();
     hold.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); press(); } };
     hold.onkeyup = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); release(); } };
