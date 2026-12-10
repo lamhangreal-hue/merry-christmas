@@ -566,20 +566,33 @@
          document.fonts.load('600 16px "Be Vietnam Pro"'), document.fonts.load('700 16px "Be Vietnam Pro"')]
       : [];
     const tasks = [...IMGS.map(img), ...(S.loads ? S.loads() : []), ...fonts];
-    const fill = $('ldFill'), text = $('ldText'), total = tasks.length;
-    let done = 0;
-    const tick = () => {
-      done++; const p = done / total;
-      fill.style.setProperty('--p', p.toFixed(3));
-      text.textContent = p < 1 ? `Đang chuẩn bị kho hàng… ${Math.round(p * 100)}%` : 'Sẵn sàng!';
-    };
-    tasks.forEach(t => Promise.resolve(t).catch(() => {}).then(tick));
-    const all = Promise.all(tasks.map(t => Promise.resolve(t).catch(() => {})));
+    const fill = $('ldFill'), text = $('ldText'), pct = $('ldPct'), loader = $('loader'), total = tasks.length;
     const sleep = ms => new Promise(r => setTimeout(r, ms));   // wait() rút ngắn khi giảm chuyển động, ở đây cần thời gian thật
-    await Promise.all([Promise.race([all, sleep(12000)]), sleep(reduce ? 0 : 800)]);
-    if (document.fonts) await document.fonts.ready;
-    fill.style.setProperty('--p', 1); text.textContent = 'Sẵn sàng!';
-    await wait(reduce ? 0 : 260);
+    let done = 0, shown = 0, finished = false;
+    tasks.forEach(t => Promise.resolve(t).catch(() => {}).then(() => { done++; }));
+    const all = Promise.all(tasks.map(t => Promise.resolve(t).catch(() => {})))
+      .then(() => document.fonts ? document.fonts.ready : null);
+    Promise.race([all, sleep(12000)]).then(() => { finished = true; });
+    // Số hiển thị đuổi theo tiến độ thật nhưng không nhanh hơn 0→100% trong 1,6 giây,
+    // nên kể cả khi tải tức thì vẫn thấy thanh chạy rõ ràng tới 100%.
+    const MAXRATE = reduce ? 4 : 1 / 1.6;
+    // Dùng đồng hồ thật (setTimeout) thay vì requestAnimationFrame: trang bị ẩn thì rAF dừng hẳn,
+    // còn setTimeout vẫn chạy (chậm hơn), nên thanh luôn tới được 100%.
+    await new Promise(res => {
+      let last = performance.now();
+      const step = () => {
+        const t = performance.now(), dt = Math.min(0.5, (t - last) / 1000); last = t;
+        const real = finished ? 1 : Math.min(0.99, done / total);
+        shown = Math.min(real, shown + MAXRATE * dt, 1);
+        fill.style.setProperty('--p', shown.toFixed(4));
+        pct.textContent = Math.floor(shown * 100) + '%';
+        if (shown >= 1) return res();
+        setTimeout(step, 16);
+      };
+      step();
+    });
+    pct.textContent = '100%'; text.textContent = 'Sẵn sàng!'; loader.classList.add('done');
+    await sleep(reduce ? 150 : 550);
     document.documentElement.classList.remove('boot');
   }
 

@@ -461,12 +461,21 @@ button{font:inherit}
 .loader{position:fixed;inset:0;z-index:90;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;
   opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s var(--ease-out),visibility 0s linear .35s}
 .boot .loader{opacity:1;visibility:visible;pointer-events:auto;transition:none}
-.ld-icon{width:96px;height:96px;border-radius:24px;border:4px solid var(--outline);box-shadow:0 8px 0 var(--outline);
-  animation:ld-bob 1.4s var(--ease-io) infinite alternate}
-@keyframes ld-bob{to{translate:0 -8px}}
+/* vòng xoay quanh biểu tượng: cung vàng quay đều (linear) trên rãnh tối */
+.ld-spin{position:relative;width:140px;height:140px;display:grid;place-items:center}
+.ld-spin svg{position:absolute;inset:0;width:100%;height:100%;animation:ld-rot .9s linear infinite}
+.ld-track{fill:none;stroke:var(--night-2);stroke-width:9}
+.ld-arc{fill:none;stroke:var(--sun);stroke-width:9;stroke-linecap:round;stroke-dasharray:110 280}
+.loader.done .ld-arc{stroke:var(--mint);stroke-dasharray:390 0;transition:stroke .2s ease,stroke-dasharray .3s var(--ease-out)}
+.loader.done .ld-spin svg{animation-play-state:paused}
+@keyframes ld-rot{to{rotate:360deg}}
+.ld-icon{width:88px;height:88px;border-radius:22px;border:4px solid var(--outline);box-shadow:0 6px 0 var(--outline)}
 .ld-title{font:800 30px/1 var(--display);color:var(--ink);text-shadow:0 3px 0 var(--outline);margin-top:6px}
-.ld-bar{width:min(240px,64vw);height:18px;border-radius:999px;background:var(--night-2);border:4px solid var(--outline);overflow:hidden}
+.ld-bar{width:min(260px,68vw);height:20px;margin-top:4px;border-radius:999px;background:var(--night-2);border:4px solid var(--outline);overflow:hidden}
 .ld-bar i{display:block;height:100%;width:100%;background:linear-gradient(var(--sun) 0 55%,var(--sun-d) 55%);
-  transform:scaleX(var(--p,0));transform-origin:0 50%;transition:transform .3s var(--ease-out)}
+  transform:scaleX(var(--p,0));transform-origin:0 50%}
+.loader.done .ld-bar i{background:linear-gradient(var(--mint) 0 55%,var(--mint-d) 55%)}
+.ld-pct{font:800 26px/1 var(--display);color:var(--sun);font-variant-numeric:tabular-nums;min-width:4ch;text-shadow:0 3px 0 var(--outline)}
+.loader.done .ld-pct{color:var(--mint)}
 .ld-text{font:600 14px/1.4 var(--body);color:var(--mute);font-variant-numeric:tabular-nums;min-height:1.4em}
-@media (prefers-reduced-motion:reduce){.ld-icon{animation:none}}
+@media (prefers-reduced-motion:reduce){.ld-spin svg{animation-duration:2.4s}}

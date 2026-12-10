@@ -52,14 +52,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Baloo+2:wght@800&display=swap">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div class="floor" aria-hidden="true"></div>
 <div class="loader" id="loader" role="status" aria-live="polite">
-  <img class="ld-icon" src="icons/icon-192.png" alt="" width="96" height="96">
+  <div class="ld-spin">
+    <svg viewBox="0 0 140 140" aria-hidden="true"><circle class="ld-track" cx="70" cy="70" r="62"/><circle class="ld-arc" cx="70" cy="70" r="62"/></svg>
+    <img class="ld-icon" src="icons/icon-192.png" alt="" width="88" height="88">
+  </div>
   <b class="ld-title">Ca đóng gói</b>
   <div class="ld-bar" aria-hidden="true"><i id="ldFill"></i></div>
+  <b class="ld-pct" id="ldPct">0%</b>
   <span class="ld-text" id="ldText">Đang chuẩn bị kho hàng…</span>
 </div>
 <div class="turn" role="alert">Xoay dọc máy nhé<span>Trò chơi chỉ chạy ở chiều dọc.</span></div>
@@ -189,8 +193,8 @@
     </button>
   </footer>
 </div>
-<script src="config.js?v=11"></script>
-<script src="sfx.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="sfx.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
