@@ -553,7 +553,35 @@
   // Bấm nút trước khi vào ca: đây là lần chạm-nhấc đầu tiên, đủ để iPhone/iPad mở tiếng
   // ngay từ bước nhận đơn (kéo cần gạt thôi thì Safari không cho mở tiếng).
   renderLever(0);
-  startShift();
+  preloadAll().then(startShift);
+
+  // Màn hình chờ: tải trước mọi hình, âm thanh và font rồi mới cho vào ca.
+  // Hiện tối thiểu 0,8 giây cho khỏi chớp; quá 12 giây thì vẫn vào (mạng quá chậm).
+  async function preloadAll() {
+    const IMGS = ['carton-open.svg', 'fragile.png', 'mailer-black.svg', 'mailer-box.svg', 'mailer-white.svg', 'scanner.svg',
+      'tag.png', 'truck-rear.svg', 'truck.svg', 'lamp.svg', 'tape-v2.jpg'].map(f => 'img/' + f);
+    const img = src => new Promise(res => { const i = new Image(); i.onload = i.onerror = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(res); i.src = src; });
+    const fonts = document.fonts
+      ? [document.fonts.load('800 20px "Baloo 2"'), document.fonts.load('400 16px "Be Vietnam Pro"'),
+         document.fonts.load('600 16px "Be Vietnam Pro"'), document.fonts.load('700 16px "Be Vietnam Pro"')]
+      : [];
+    const tasks = [...IMGS.map(img), ...(S.loads ? S.loads() : []), ...fonts];
+    const fill = $('ldFill'), text = $('ldText'), total = tasks.length;
+    let done = 0;
+    const tick = () => {
+      done++; const p = done / total;
+      fill.style.setProperty('--p', p.toFixed(3));
+      text.textContent = p < 1 ? `Đang chuẩn bị kho hàng… ${Math.round(p * 100)}%` : 'Sẵn sàng!';
+    };
+    tasks.forEach(t => Promise.resolve(t).catch(() => {}).then(tick));
+    const all = Promise.all(tasks.map(t => Promise.resolve(t).catch(() => {})));
+    const sleep = ms => new Promise(r => setTimeout(r, ms));   // wait() rút ngắn khi giảm chuyển động, ở đây cần thời gian thật
+    await Promise.all([Promise.race([all, sleep(12000)]), sleep(reduce ? 0 : 800)]);
+    if (document.fonts) await document.fonts.ready;
+    fill.style.setProperty('--p', 1); text.textContent = 'Sẵn sàng!';
+    await wait(reduce ? 0 : 260);
+    document.documentElement.classList.remove('boot');
+  }
 
   // Ấn giữ vân tay để vào ca. Giữ đủ lâu thì vòng chuyển xanh; lúc thả tay
   // (touchend/pointerup) Safari mới cho mở tiếng, nên vào ca ngay khi thả.

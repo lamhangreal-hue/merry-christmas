@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="icons/icon-192.png" as="image">
 <script>
 /* Chỉ hai khung: iPhone 16 Pro Max (440 x 956) và iPad Pro 13" M5 (1032 x 1376, vẽ ở 600px rồi phóng to).
    Kích thước khoá một lần khi máy đang dọc, sau đó không đổi dù thanh Safari co giãn hay xoay máy. */
@@ -37,17 +38,10 @@
   lock();
   addEventListener('DOMContentLoaded', lock);
   addEventListener('resize', lock);          /* chỉ có tác dụng nếu mở trang lúc đang xoay ngang */
-  /* Giấu nội dung tới khi font của trang tải xong (tối đa 1,5 giây), để chữ không đổi cỡ rồi xê dịch. */
+  /* Giấu khung chơi; màn hình chờ (cuối app.js) gỡ class này khi đã tải xong mọi thứ.
+     Lưới an toàn: nếu script hỏng, 15 giây sau vẫn hiện trang. */
   d.classList.add('boot');
-  var shown = false;
-  function show() { if (shown) return; shown = true; d.classList.remove('boot'); }
-  setTimeout(show, 1500);
-  if (document.fonts && document.fonts.ready) {
-    addEventListener('DOMContentLoaded', function () {
-      Promise.all([document.fonts.load('800 20px "Baloo 2"'), document.fonts.load('400 16px "Be Vietnam Pro"'), document.fonts.load('700 16px "Be Vietnam Pro"')])
-        .then(function () { return document.fonts.ready; }).then(function () { requestAnimationFrame(show); }, show);
-    });
-  } else addEventListener('load', show);
+  setTimeout(function () { d.classList.remove('boot'); }, 15000);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 })();
@@ -58,10 +52,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Baloo+2:wght@800&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div class="floor" aria-hidden="true"></div>
+<div class="loader" id="loader" role="status" aria-live="polite">
+  <img class="ld-icon" src="icons/icon-192.png" alt="" width="96" height="96">
+  <b class="ld-title">Ca đóng gói</b>
+  <div class="ld-bar" aria-hidden="true"><i id="ldFill"></i></div>
+  <span class="ld-text" id="ldText">Đang chuẩn bị kho hàng…</span>
+</div>
 <div class="turn" role="alert">Xoay dọc máy nhé<span>Trò chơi chỉ chạy ở chiều dọc.</span></div>
 <div class="app">
   <header class="top">
@@ -189,8 +189,8 @@
     </button>
   </footer>
 </div>
-<script src="config.js?v=10"></script>
-<script src="sfx.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="sfx.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

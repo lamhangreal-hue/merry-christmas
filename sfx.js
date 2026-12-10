@@ -5,6 +5,7 @@ window.SFX = (() => {
   const A = window.AudioContext || window.webkitAudioContext;
   const ctx = A ? new A() : null;
   const buf = {}, norm = {};
+  let loads = [];   // một promise cho mỗi file âm thanh, để màn hình chờ đợi tải xong
   let out = null;
   if (ctx) {
     out = ctx.createGain(); out.gain.value = 0.42;
@@ -12,7 +13,7 @@ window.SFX = (() => {
     const warm = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 220; warm.gain.value = 5;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4;
     out.connect(lp).connect(warm).connect(comp).connect(ctx.destination);
-    FILES.forEach(async n => {
+    loads = FILES.map(async n => {
       try {
         const b = await ctx.decodeAudioData(await (await fetch('sfx/' + n + '.mp3')).arrayBuffer());
         let pk = 0; const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 7) pk = Math.max(pk, Math.abs(d[i]));
@@ -113,6 +114,7 @@ window.SFX = (() => {
   }
 
   return {
+    loads: () => loads,
     unlock,
     music,
     // cần gạt
