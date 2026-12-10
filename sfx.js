@@ -127,6 +127,9 @@ window.SFX = (() => {
 
   return {
     loads: () => loads,
+    running: () => !!ctx && ctx.state === 'running',
+    // tiếng bấm nhẹ khi đặt ngón tay lên vân tay
+    press() { play('beep', 0, 0.18, { v: 0.16, rate: 0.6, fade: 0.06 }); },
     total: FILES.length,
     ready: () => FILES.filter(n => buf[n]).length,
     retry() { loads = ctx ? FILES.map(loadOne) : []; return loads; },

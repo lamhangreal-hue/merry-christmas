@@ -607,7 +607,20 @@
       step();
     });
     pct.textContent = '100%'; text.textContent = 'Sẵn sàng!'; loader.classList.add('done');
-    await sleep(reduce ? 150 : 550);
+    await sleep(reduce ? 100 : 350);
+    // iPhone/iPad chỉ cho bật tiếng sau một lần chạm-nhấc. Xin một chạm ở đây để mở khoá âm thanh,
+    // nhờ vậy vào tới nơi thì bấm vân tay, gạt cần là có tiếng ngay.
+    if (S.total) {
+      text.textContent = 'Chạm vào màn hình để vào ca'; loader.classList.add('tap');
+      await new Promise(res => {
+        const go = () => { loader.removeEventListener('touchend', go); loader.removeEventListener('click', go); S.unlock(); res(); };
+        loader.addEventListener('touchend', go, { passive: true }); loader.addEventListener('click', go);
+      });
+      for (let i = 0; i < 30 && !S.running(); i++) { S.unlock(); await sleep(25); }
+      S.beepOk(); buzz(10);
+      loader.classList.remove('tap'); text.textContent = 'Vào ca!';
+      await sleep(reduce ? 80 : 220);
+    }
     document.documentElement.classList.remove('boot');
   }
 
@@ -620,9 +633,9 @@
     hold.hidden = false;
     const press = () => {
       if (ok || down) return;
-      down = true; S.unlock(); hold.classList.add('holding'); buzz(8);
+      down = true; S.unlock(); S.press(); hold.classList.add('holding'); buzz(8);
       timer = setTimeout(() => {
-        ok = true; hold.classList.remove('holding'); hold.classList.add('ok'); buzz([20, 40, 20]);
+        ok = true; hold.classList.remove('holding'); hold.classList.add('ok'); buzz([20, 40, 20]); S.beepOk();
         tell('Đã nhận vân tay. <b>Thả tay</b> để vào ca.');
       }, HOLD);
     };
@@ -632,8 +645,8 @@
       if (!ok) { hold.classList.remove('holding'); tell('Giữ <b>lâu hơn</b> một chút, tới khi vòng sáng chạy kín.'); return; }
       S.unlock(); hold.classList.add('gone');
       hold.onpointerdown = hold.onpointerup = hold.onpointercancel = hold.onkeydown = hold.onkeyup = null;
-      await wait(80); S.beepOk();
-      await wait(140); hold.hidden = true; lever();
+      S.spring();
+      await wait(200); hold.hidden = true; lever();
     };
     // Cảm ứng: dùng thẳng touch events và chặn mặc định, để iOS không bật kính lúp / chọn chữ /
     // menu khi giữ lâu (những cử chỉ đó làm Safari huỷ lần chạm giữa chừng bằng pointercancel).
