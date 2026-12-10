@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200">
+<defs>
+<clipPath id="tk-box"><rect x="8" y="12" width="228" height="134" rx="10"/></clipPath>
+<clipPath id="tk-cab"><path d="M236 150 V50 Q236 38 250 38 H312 Q326 38 332 52 L345 100 Q349 108 349 118 V150 Z"/></clipPath>
+</defs>
+<ellipse cx="180" cy="193" rx="174" ry="6" fill="#000" opacity=".28"/>
+<g stroke="#2a1d2e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- chassis, rear bumper, side guard -->
+<rect x="16" y="144" width="318" height="13" rx="5" fill="#2e2438"/>
+<rect x="2" y="146" width="22" height="20" rx="5" fill="#3a2f4a"/>
+<path d="M100 156 H252 M100 166 H252" stroke-width="7"/>
+<path d="M100 156 H252 M100 166 H252" stroke="#4a4060" stroke-width="3"/>
+<path d="M34 150 V178 H48 V150" fill="#2e2438"/>
+<!-- cargo box: red with a big white panel at the rear -->
+<rect x="8" y="12" width="228" height="134" rx="10" fill="#e8283a"/>
+<g clip-path="url(#tk-box)" stroke="none">
+<path d="M0 0 H116 C166 40 172 112 122 160 H0 Z" fill="#fbfaf7"/>
+<rect x="8" y="12" width="228" height="10" fill="#fff" opacity=".22"/>
+<rect x="8" y="136" width="228" height="12" fill="#000" opacity=".12"/>
+</g>
+<path d="M116 12 C166 40 172 112 122 146" fill="none" stroke-width="2.5" stroke="#c51f30"/>
+<rect x="8" y="12" width="228" height="134" rx="10" fill="none"/>
+<!-- side door on the box -->
+<rect x="164" y="24" width="34" height="112" rx="3" fill="none" stroke-width="2.5"/>
+<path d="M168 40 h6 M168 80 h6 M168 120 h6" stroke-width="3"/>
+<!-- roof fairing -->
+<path d="M236 38 V14 Q282 14 304 38 Z" fill="#e8283a"/>
+<!-- cab-over cab -->
+<path d="M236 150 V50 Q236 38 250 38 H312 Q326 38 332 52 L345 100 Q349 108 349 118 V150 Z" fill="#e8283a"/>
+<g clip-path="url(#tk-cab)" stroke="none">
+<rect x="236" y="126" width="116" height="26" fill="#c51f30"/>
+<rect x="236" y="40" width="116" height="6" fill="#fff" opacity=".25"/>
+</g>
+<path d="M236 150 V50 Q236 38 250 38 H312 Q326 38 332 52 L345 100 Q349 108 349 118 V150 Z" fill="none"/>
+<path d="M248 54 H306 Q316 54 320 66 L327 100 H248 Z" fill="#26324a"/>
+<path d="M330 58 L343 100" stroke-width="6"/>
+<rect x="244" y="48" width="84" height="96" rx="4" fill="none" stroke-width="2.5"/>
+<rect x="250" y="106" width="12" height="5" rx="2.5" fill="#2a1d2e" stroke-width="2"/>
+<!-- mirror -->
+<path d="M326 60 L340 52" stroke-width="3"/>
+<rect x="338" y="40" width="10" height="34" rx="4" fill="#2a1d2e"/>
+<!-- headlight, bumper, step -->
+<path d="M334 108 H348 V124 H338 Z" fill="#e9eef6"/>
+<rect x="300" y="138" width="52" height="14" rx="5" fill="#b8263a"/>
+<rect x="252" y="148" width="40" height="6" rx="3" fill="#4a4060"/>
+<rect x="330" y="128" width="10" height="5" rx="2" fill="#ffb347" stroke-width="2"/>
+<!-- front wheel arch -->
+<path d="M254 152 A36 36 0 0 1 326 152" fill="none" stroke-width="9"/>
+<circle cx="70" cy="170" r="27" fill="#2a1d2e" stroke="none"/>
+<circle cx="290" cy="170" r="27" fill="#2a1d2e" stroke="none"/>
+</g>
+<!-- wordmark on the white panel -->
+<g font-family="'Baloo 2','Be Vietnam Pro',system-ui,sans-serif" font-weight="800" fill="#e8283a" transform="translate(16 0) skewX(-9)">
+<text x="34" y="84" font-size="31" letter-spacing="0.5">Seyval</text>
+<text x="38" y="104" font-size="15" letter-spacing="3.2">EXPRESS</text>
+</g>
+<path d="M46 112 H118" stroke="#e8283a" stroke-width="3" stroke-linecap="round"/>
+<g font-family="'Baloo 2','Be Vietnam Pro',system-ui,sans-serif" font-weight="800" fill="#fff" transform="skewX(-9)">
+<text x="276" y="126" font-size="11">Seyval</text>
+<text x="278" y="135" font-size="6" letter-spacing="1.2">EXPRESS</text>
+</g>
+<ellipse cx="300" cy="62" rx="10" ry="3.5" transform="rotate(-20 300 62)" fill="#fff" opacity=".35"/>
+<ellipse cx="341" cy="114" rx="3" ry="2" fill="#fff"/>
+<g id="wheel-1"><circle cx="70" cy="170" r="21" fill="#2e2438" stroke="#2a1d2e" stroke-width="3.5"/><circle cx="70" cy="170" r="12.5" fill="#d9dde4" stroke="#2a1d2e" stroke-width="3"/><circle cx="70" cy="170" r="5" fill="#8d93a0" stroke="#2a1d2e" stroke-width="2"/><circle cx="70" cy="161.5" r="1.8" fill="#2a1d2e"/><circle cx="78" cy="167" r="1.8" fill="#2a1d2e"/><circle cx="75" cy="177" r="1.8" fill="#2a1d2e"/><circle cx="65" cy="177" r="1.8" fill="#2a1d2e"/><circle cx="62" cy="167" r="1.8" fill="#2a1d2e"/></g>
+<g id="wheel-2"><circle cx="290" cy="170" r="21" fill="#2e2438" stroke="#2a1d2e" stroke-width="3.5"/><circle cx="290" cy="170" r="12.5" fill="#d9dde4" stroke="#2a1d2e" stroke-width="3"/><circle cx="290" cy="170" r="5" fill="#8d93a0" stroke="#2a1d2e" stroke-width="2"/><circle cx="290" cy="161.5" r="1.8" fill="#2a1d2e"/><circle cx="298" cy="167" r="1.8" fill="#2a1d2e"/><circle cx="295" cy="177" r="1.8" fill="#2a1d2e"/><circle cx="285" cy="177" r="1.8" fill="#2a1d2e"/><circle cx="282" cy="167" r="1.8" fill="#2a1d2e"/></g>
+</svg>

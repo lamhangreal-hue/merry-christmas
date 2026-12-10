@@ -1,0 +1,86 @@
+// Âm thanh thật, giấy phép CC0 từ Freesound (freesound.org), xem sfx/CREDITS.txt.
+// Mỗi file chỉ phát đoạn cần dùng: [bắt đầu, độ dài] tính bằng giây.
+window.SFX = (() => {
+  const FILES = ['lever', 'ratchet', 'spring', 'printer', 'rip', 'beep', 'scan', 'box_tap', 'plastic', 'belt', 'flaps', 'tape', 'paper_pick', 'paper_drop', 'whoosh', 'truck', 'bells'];
+  const A = window.AudioContext || window.webkitAudioContext;
+  const ctx = A ? new A() : null;
+  const buf = {}, norm = {};
+  let out = null;
+  if (ctx) {
+    out = ctx.createGain(); out.gain.value = 0.42;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.5;
+    const warm = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 220; warm.gain.value = 5;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4;
+    out.connect(lp).connect(warm).connect(comp).connect(ctx.destination);
+    FILES.forEach(async n => {
+      try {
+        const b = await ctx.decodeAudioData(await (await fetch('sfx/' + n + '.mp3')).arrayBuffer());
+        let pk = 0; const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 7) pk = Math.max(pk, Math.abs(d[i]));
+        buf[n] = b; norm[n] = pk > 0 ? Math.min(4, 0.8 / pk) : 1;
+      } catch (e) { console.warn('sfx', n, e); }
+    });
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  function play(n, start = 0, dur, { v = 1, rate = 1, fade = 0.05, delay = 0, lp = 0 } = {}) {
+    if (!ctx || !buf[n]) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const b = buf[n], len = Math.min(dur ?? b.duration, b.duration - start);
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + delay;
+    s.buffer = b; s.playbackRate.value = rate * 0.88;
+    const lvl = v * norm[n], real = len / (rate * 0.88);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + 0.008);
+    g.gain.setValueAtTime(lvl, t + Math.max(0.01, real - fade)); g.gain.linearRampToValueAtTime(0, t + real);
+    if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.4; s.connect(f).connect(g); }
+    else s.connect(g);
+    g.connect(out); s.start(t, start, len + 0.02);
+    return s;
+  }
+
+  return {
+    unlock() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    // cần gạt
+    ratchet() { play('ratchet', pick([0.08, 0.48, 0.88]), 0.16, { v: 0.35, rate: 0.8 + Math.random() * 0.12, fade: 0.05 }); },
+    clunk() { play('lever', 0.05, 0.9, { v: 1 }); },
+    spring() { play('spring', 0, 0.6, { v: 0.6 }); },
+    // máy in
+    beepOk() { play('beep', 0, 0.3, { v: 0.25, rate: 0.75 }); },
+    printRun(sec = 2.3) { play('printer', 0.7, sec, { v: 0.9, fade: 0.25 }); },
+    printStep() {},
+    rip() { play('rip', 0.1, 1.0, { v: 0.6, rate: 0.85, fade: 0.25 }); },
+    // cầm lên / thả vào
+    pick(kind) {
+      if (kind === 'bag') play('plastic', pick([0.1, 2.5, 3.8, 5.9]), 0.5, { v: 0.45, fade: 0.2 });
+      else if (kind === 'paper') play('paper_pick', 0.45, 0.6, { v: 0.4, fade: 0.25 });
+      else play('box_tap', pick([0.28, 0.83, 1.68]), 0.25, { v: 0.4, rate: 0.8, lp: 1200 });
+    },
+    // thả vào thùng: chỉ một tiếng thịch trầm, nhẹ (tiếng gõ thùng carton hạ tông, lọc hết âm cao)
+    drop(kind) {
+      if (kind === 'bag') { play('box_tap', 0.28, 0.3, { v: 0.35, rate: 0.5, lp: 320, fade: 0.15 }); play('plastic', pick([1.0, 4.6, 7.5]), 0.6, { v: 0.25, lp: 1800, fade: 0.3 }); }
+      else if (kind === 'paper') play('paper_drop', 0.25, 0.7, { v: 0.8, fade: 0.2 });
+      else play('box_tap', 0.28, 0.32, { v: 0.6, rate: 0.55, lp: 380, fade: 0.15 });
+    },
+    // xé bill: phát từng đoạn tiếng xé theo tiến độ kéo
+    ripPart(i) { play('rip', 0.1 + i * 0.09, 0.14, { v: 0.5, rate: 0.85, fade: 0.05 }); },
+    back() { play('whoosh', 0, 0.43, { v: 0.35, rate: 1.2 }); },
+    belt(sec = 1.1) { play('belt', 0.6, sec, { v: 0.45, fade: 0.3 }); },
+    flap() { play('flaps', pick([0.1, 1.1, 2.1]), 0.5, { v: 0.9, fade: 0.15 }); },
+    // băng keo: phát vòng đoạn kéo băng keo, to nhỏ và nhanh chậm theo tốc độ vuốt
+    tape() {
+      if (!ctx || !buf.tape) return { speed() {}, stop() {} };
+      if (ctx.state === 'suspended') ctx.resume();
+      const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+      s.buffer = buf.tape; s.loop = true; s.loopStart = 0.3; s.loopEnd = 4.2;
+      g.gain.value = 0; s.connect(g).connect(out); s.start(t, 0.3);
+      return {
+        speed(v) { const k = Math.max(0, Math.min(1.4, v)), n = ctx.currentTime; g.gain.setTargetAtTime((0.1 + k * 0.45) * norm.tape, n, 0.05); s.playbackRate.setTargetAtTime(0.7 + k * 0.2, n, 0.08); },
+        stop() { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, 0.04); s.stop(n + 0.3); }
+      };
+    },
+    seal() { play('box_tap', 1.68, 0.25, { v: 0.8, rate: 0.85 }); },
+    scan() { play('scan', 0, 1.0, { v: 0.3, rate: 0.8, fade: 0.3 }); },
+    chime() { play('bells', 0.9, 2.6, { v: 0.4, rate: 0.85, fade: 1 }); },
+    door(delay = 0) { play('spring', 0, 0.45, { v: 0.35, lp: 1400, delay }); play('box_tap', 0.83, 0.3, { v: 0.7, rate: 0.45, lp: 380, delay: delay + 0.55 }); },
+    truck() { play('truck', 0, 5, { v: 0.6, fade: 1.5 }); }
+  };
+})();

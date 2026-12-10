@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 230" width="260" height="230">
+<defs><linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient></defs>
+<path d="M78 52 L40 230 H150 Z" fill="url(#cone)"/>
+<g stroke="#2a1d2e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<rect x="26" y="40" width="10" height="186" rx="4" fill="#5a4a70"/>
+<path d="M31 46 Q32 22 58 22 H74" fill="none" stroke-width="9"/>
+<path d="M31 46 Q32 22 58 22 H74" fill="none" stroke="#5a4a70" stroke-width="3"/>
+<path d="M62 30 Q78 14 94 30 Z" fill="#3d3456"/>
+<ellipse cx="78" cy="34" rx="13" ry="7" fill="#ffe9a8"/>
+<rect x="20" y="218" width="22" height="10" rx="4" fill="#3d3456"/>
+</g>
+<circle cx="78" cy="36" r="22" fill="#ffe9a8" opacity=".25"/>
+</svg>

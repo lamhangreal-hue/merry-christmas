@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+/* Chỉ hai khung: iPhone 16 Pro Max (440 x 956) và iPad Pro 13" M5 (1032 x 1376, vẽ ở 600px rồi phóng to).
+   Kích thước khoá một lần khi máy đang dọc, sau đó không đổi dù thanh Safari co giãn hay xoay máy. */
+(function () {
+  var d = document.documentElement, meta = document.querySelector('meta[name=viewport]');
+  var touch = navigator.maxTouchPoints > 1 || matchMedia('(pointer:coarse)').matches;
+  var short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
+  var ipad = touch && short >= 700;
+  var W = ipad ? 600 : (touch ? Math.min(short, 440) : 440);
+  var maxH = ipad ? Math.round(long * W / short) : (touch ? long : 956);
+  d.dataset.device = ipad ? 'ipad' : 'iphone';
+  if (ipad) meta.setAttribute('content', 'width=' + W + ', user-scalable=no, viewport-fit=cover');
+  var locked = false;
+  function lock() {
+    if (locked || (touch && innerWidth > innerHeight)) return;
+    locked = true;
+    if (!ipad) W = Math.min(W, Math.round(innerWidth));   /* không bao giờ rộng hơn cửa sổ thật */
+    d.style.setProperty('--W', W + 'px');
+    d.style.setProperty('--H', Math.min(Math.round(innerHeight), maxH) + 'px');
+    window.LOCKED_SIZE = { w: W, h: Math.min(Math.round(innerHeight), maxH) };
+  }
+  addEventListener('DOMContentLoaded', lock);
+  addEventListener('resize', lock);          /* chỉ có tác dụng nếu mở trang lúc đang xoay ngang */
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+})();
+</script>
+<meta name="theme-color" content="#1f1a2e">
+<title>Ca đóng gói</title>
+<meta name="claude:search" content="Trò chơi đóng gói đơn hàng trên điện thoại: gạt cần xác nhận đơn, xé phiếu in từ máy, nhìn vào thùng carton từ trên xuống, kéo hộp nhỏ, túi niêm phong trắng và đen từ băng chuyền vào thùng, gập nắp, vuốt dán băng keo, dán phiếu gửi và tem, kéo thùng qua máy quét mã vạch, chất lên xe tải rồi bấm gửi. Phong cách hoạt hình tròn trịa, viền đậm, màu kẹo trên nền kho hàng ban đêm. Kết thúc bằng màn hình theo dõi xe tải đang giao hàng.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Baloo+2:wght@800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="floor" aria-hidden="true"></div>
+<div class="turn" role="alert">Xoay dọc máy nhé<span>Trò chơi chỉ chạy ở chiều dọc.</span></div>
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <h1 class="station" id="station">Ca đóng gói</h1>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="steps" id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="belt hide" aria-hidden="true"></div>
+
+    <section class="machine" id="machine">
+      <div class="printer" id="printer">
+        <div class="p-lid">
+          <div class="p-window"><div class="p-roll"></div></div>
+          <span class="p-badge">IN NHÃN · 80mm</span>
+        </div>
+        <div class="p-face">
+          <div class="m-screen" id="mScreen"><b id="mTitle">Đơn mới</b><span id="mCode"></span></div>
+          <div class="p-ctrl">
+            <i class="p-led" id="led"></i>
+            <span class="p-btn">FEED</span>
+            <span class="p-vent"></span>
+          </div>
+        </div>
+        <div class="p-mouth"><div class="m-slot"></div></div>
+        <div class="p-teeth"></div>
+      </div>
+      <div class="lever" id="lever" role="slider" aria-label="Cần gạt xác nhận đơn, kéo từ trên xuống" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="lv-plate"><i></i><i></i></div>
+        <div class="lv-arm" id="arm"></div>
+        <div class="lv-hub"></div>
+        <div class="lv-knob" id="knob"></div>
+        <div class="m-arrow" aria-hidden="true"></div>
+      </div>
+      <div class="feed" id="feed">
+        <div class="paper" id="paper" role="img" aria-label="Phiếu gửi hàng vừa in"></div>
+      </div>
+    </section>
+
+    <button class="outside fade" id="outside" type="button" aria-label="Thùng carton đang mở, chạm để nhìn vào trong">
+      <img src="img/carton-open.svg" alt="">
+      <span class="tap-dot" aria-hidden="true"></span>
+    </button>
+
+    <section class="tview fade" id="tview" aria-label="Nhìn từ trên xuống thùng carton">
+      <div class="tbox" id="tbox">
+        <div class="tb-flap t"></div><div class="tb-flap b"></div>
+        <div class="tb-flap l"></div><div class="tb-flap r"></div>
+        <div class="tb-body"><div class="tb-floor" id="floor"></div></div>
+        <div class="tb-tape" id="tbTape"></div>
+        <div class="tb-roll" id="tbRoll" aria-hidden="true"></div>
+        <div class="tb-guide" id="tbGuide"></div>
+      </div>
+      <div class="tbelt" aria-hidden="true"></div>
+      <div class="riders" id="riders"></div>
+    </section>
+
+    <div class="tray hide" id="tray"></div>
+
+    <div class="scanner" id="scanner" aria-hidden="true"><img src="img/scanner.svg" alt=""><div class="laser"></div></div>
+
+    <div class="truck-rear" id="truckRear" aria-hidden="true">
+      <img src="img/truck-rear.svg" alt="">
+      <div class="cargo"><div class="stack" id="stack"></div></div>
+      <div class="door l"><i></i></div><div class="door r"><i></i></div>
+    </div>
+
+    <div class="box-wrap fade" id="boxWrap">
+      <div class="box closed" id="box">
+        <div class="mouth"></div>
+        <div class="box-inner" id="inner"></div>
+        <div class="flap l"></div><div class="flap r"></div>
+        <div class="decal d-tape" id="dTape"></div>
+        <div class="decal d-label" id="dLabel" role="img" aria-label="Phiếu gửi dán trên thùng"></div>
+        <img class="decal d-tag" id="dTag" src="img/tag.png" alt="Tem quà">
+        <img class="decal d-fragile" id="dFragile" src="img/fragile.png" alt="Tem hàng dễ vỡ">
+      </div>
+    </div>
+
+    <div class="sheet" id="sheet" role="status" aria-live="polite">
+      <h2>Đã quét phiếu gửi</h2>
+      <dl>
+        <dt>Gửi</dt><dd><span id="fSender"></span></dd>
+        <dt>Nhận</dt><dd><span id="fRecipient"></span></dd>
+        <dt>Ngày</dt><dd><span id="fDate"></span></dd>
+        <dt>Loại</dt><dd><span id="fType"></span></dd>
+      </dl>
+    </div>
+
+    <div class="road" id="road" aria-hidden="true">
+      <div class="arrive">
+        <h2>Đơn hàng của bạn đang đến</h2>
+        <p id="eta"></p>
+        <span class="code" id="trackCode"></span>
+      </div>
+      <div class="lamps"></div>
+      <div class="lane"></div>
+      <div class="truck" id="truck"><img src="img/truck.svg" alt=""></div>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <p class="say" id="say" aria-live="polite"></p>
+    <button class="act" id="act" type="button" hidden></button>
+  </footer>
+</div>
+<script src="config.js"></script>
+<script src="sfx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

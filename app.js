@@ -1,0 +1,496 @@
+{
+  const C = window.GIFT_CONFIG || {};
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), say = $('say'), act = $('act'), boxWrap = $('boxWrap'), box = $('box');
+  const tray = $('tray'), scanner = $('scanner'), sheet = $('sheet');
+  const truckRear = $('truckRear'), road = $('road'), belt = stage.querySelector('.belt');
+  const plop = el => { el.classList.remove('plop', 'sealed'); void el.offsetWidth; el.classList.add('plop'); };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, reduce ? Math.min(ms, 120) : ms));
+
+  const STEPS = ['Nhận đơn', 'In phiếu', 'Xếp hàng', 'Dán băng keo', 'Dán phiếu', 'Dán tem', 'Quét mã', 'Lên xe', 'Giao hàng'];
+  const N = STEPS.length;
+  let onAct = null;
+  const code = C.orderCode || '';
+  const short = '#' + (code.split(' ')[1] || code);
+
+  $('mCode').textContent = 'Mã ' + code;
+
+  /* ---------- shipping bill (thermal label) ---------- */
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const billId = 'SVX' + code.replace(/\s/g, '').slice(-10);
+  function rng(seed) { let x = 0; for (const ch of seed) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  function barsSVG(txt) {
+    const r = rng(txt); let x = 4, d = '';
+    for (let i = 0; i < 46; i++) { const w = 1 + Math.floor(r() * 3), gap = 1 + Math.floor(r() * 2.4); d += `M${x} 0h${w}v40h-${w}z`; x += w + gap; }
+    return `<svg viewBox="0 0 ${x + 4} 40" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+  }
+  function qrSVG(txt) {
+    const N = 25, r = rng(txt + 'qr'); let d = '';
+    const fin = (x, y) => `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`;
+    const inFinder = (x, y) => (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!inFinder(x, y) && r() > 0.52) d += `M${x} ${y}h1v1h-1z`;
+    return `<svg viewBox="-1 -1 ${N + 2} ${N + 2}" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="${fin(0, 0)}${fin(N - 7, 0)}${fin(0, N - 7)}${d}"/></svg>`;
+  }
+  const billHTML = `<div class="bill">
+    <span class="b-side l">${billId}</span><span class="b-side r">${billId}</span>
+    <div class="b-in">
+      <div class="b-head"><b>Seyval <span>Express</span></b><i>Tiêu chuẩn</i></div>
+      <div class="b-bar">${barsSVG(billId)}<div class="b-id">${billId}</div></div>
+      <div class="b-from"><small>Người gửi:</small> <b>${esc(C.sender)}</b></div>
+      <div class="b-mid">
+        <div class="b-to"><small>Người nhận:</small><strong>${esc(C.recipient)}</strong><p>${esc(C.address || '')}</p></div>
+        <div class="b-qr">${qrSVG(billId)}<small>Người nhận ký:</small></div>
+      </div>
+      <div class="b-tags"><span class="b-blk">QUÀ TẶNG</span><span><small>Khối lượng:</small> 0.500 KG<br><small>Ngày gửi:</small> ${esc(C.date)}</span></div>
+      <div class="b-oid"><small>Mã đơn:</small> ${esc(code)}</div>
+      <div class="b-cut"><span>✂</span></div>
+      <div class="b-list"><span>Tên sản phẩm</span><span>SL</span><span>Hộp carton nhỏ</span><span>2</span><span>Túi niêm phong</span><span>2</span><span></span><span>Tổng: 4</span></div>
+    </div></div>`;
+  $('paper').innerHTML = billHTML;
+  $('dLabel').innerHTML = billHTML;
+  $('trackCode').textContent = 'Mã đơn ' + code;
+  $('eta').textContent = C.eta ? 'Dự kiến tới: ' + C.eta : '';
+
+  function setStep(n, line, button, handler) {
+    $('station').textContent = n ? STEPS[n - 1] : 'Ca đóng gói';
+    $('count').textContent = n ? `Bước ${n}/${N}` : '';
+    [...$('steps').children].forEach((s, i) => { s.className = i < n - 1 ? 'done' : i === n - 1 ? 'on' : ''; });
+    tell(line, button, handler);
+  }
+  function tell(line, button, handler) {
+    say.innerHTML = line;
+    act.hidden = !button; if (button) act.textContent = button;
+    onAct = handler || null;
+  }
+  act.addEventListener('click', () => onAct && onAct());
+
+  const S = window.SFX || new Proxy({}, { get: () => () => ({ speed() {}, stop() {} }) });
+  const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch {} };
+
+  /* ---------- drag helper ---------- */
+  function draggable(el, { axis, onMove, onDrop, kind }) {
+    let sx, sy, ox = 0, oy = 0, held = false;
+    el.addEventListener('pointerdown', e => {
+      if (el.classList.contains('gone') || el.dataset.lock) return;
+      held = true; sx = e.clientX; sy = e.clientY;
+      const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(el.style.transform || '');
+      ox = m ? +m[1] : 0; oy = m ? +m[2] : 0;
+      el.setPointerCapture(e.pointerId); el.classList.add('held'); el._tr = el.style.transition; el.style.transition = 'none';
+      if (kind) S.pick(kind);
+    });
+    el.addEventListener('pointermove', e => {
+      if (!held || el.dataset.lock) return;
+      const x = ox + (axis === 'y' ? 0 : e.clientX - sx), y = oy + (axis === 'x' ? 0 : e.clientY - sy);
+      const p = onMove ? onMove(x, y) : null;
+      el.style.transform = `translate(${p ? p[0] : x}px, ${p ? p[1] : y}px)`;
+    });
+    const up = () => {
+      if (!held) return; held = false; el.classList.remove('held'); const rect = el.getBoundingClientRect(); el.style.transition = el._tr || '';
+      if (!onDrop(rect, el)) { el.style.transform = axis === 'x' ? el.style.transform : ''; if (kind) S.back(); }
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  const centre = r => [r.left + r.width / 2, r.top + r.height / 2];
+  const inside = (r, t, pad = 0) => { const [x, y] = centre(r); return x > t.left - pad && x < t.right + pad && y > t.top - pad && y < t.bottom + pad; };
+
+  function trayItems(list) {
+    tray.innerHTML = ''; tray.classList.remove('hide');
+    return list.map(([src, cls, alt]) => {
+      const d = document.createElement('div'); d.className = 'drag ' + cls;
+      d.innerHTML = `<img src="${src}" alt="${alt}">`; tray.append(d); return d;
+    });
+  }
+  function hint(decal, on) {
+    let h = decal._hint;
+    if (!h) { h = decal._hint = document.createElement('div'); h.className = 'd-hint'; box.append(h); }
+    const b = box.getBoundingClientRect(), r = decal.getBoundingClientRect();
+    Object.assign(h.style, { left: (r.left - b.left) + 'px', top: (r.top - b.top) + 'px', width: r.width + 'px', height: (r.height || r.width * .6) + 'px' });
+    h.classList.toggle('show', on);
+  }
+
+  /* ---------- conveyor travel between stations ---------- */
+  async function travel() {
+    stage.classList.add('moving'); S.belt();
+    if (reduce) { boxWrap.classList.add('fade'); await wait(200); boxWrap.classList.remove('fade'); stage.classList.remove('moving'); return; }
+    boxWrap.style.transform = 'translateX(calc(var(--vw)*130))'; await wait(560);
+    boxWrap.style.transition = 'none'; boxWrap.style.transform = 'translateX(calc(var(--vw)*-130))';
+    boxWrap.offsetWidth; boxWrap.style.transition = ''; boxWrap.style.transform = '';
+    await wait(560); stage.classList.remove('moving'); plop(box);
+  }
+
+  /* ---------- 1. lever: confirm the order ---------- */
+  const machine = $('machine'), printer = $('printer'), lv = $('lever'), arm = $('arm'), knob = $('knob'), paper = $('paper'), led = $('led');
+  const L = 78, PIV = 100, NOTCH = Math.PI / 9;
+  function renderLever(th) {
+    const y = -L * Math.cos(th), sn = Math.sin(th);
+    knob.style.top = (PIV + y) + 'px'; knob.style.transform = `scale(${1 + 0.45 * sn})`;
+    knob.style.boxShadow = `0 ${6 + 10 * Math.max(0, sn)}px 0 #0004`;
+    arm.style.top = Math.min(PIV, PIV + y) + 'px'; arm.style.height = Math.max(8, Math.abs(y)) + 'px';
+    arm.style.width = (14 + 8 * Math.max(0, sn)) + 'px';
+    lv.setAttribute('aria-valuenow', Math.max(0, Math.round(th / Math.PI * 100)));
+  }
+  let raf = 0;
+  function springTo(target, from, done) {
+    cancelAnimationFrame(raf);
+    if (reduce) { renderLever(target); done && done(); return; }
+    let th = from, v = 0, last = performance.now();
+    const step = t => {
+      const dt = Math.min(0.032, (t - last) / 1000); last = t;
+      v += (-260 * (th - target) - 16 * v) * dt; th += v * dt;
+      renderLever(Math.max(-0.35, Math.min(Math.PI, th)));
+      if (Math.abs(th - target) < 0.003 && Math.abs(v) < 0.02) { renderLever(target); done && done(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function lever() {
+    setStep(1, 'Có đơn mới. Nắm <b>cần gạt</b> bên phải máy, kéo mạnh từ trên xuống để xác nhận.');
+    renderLever(0);
+    let on = false, done = false, th = 0, notch = 0, pivY = 0;
+    lv.tabIndex = 0;
+    lv.onpointerdown = e => {
+      if (done) return; S.unlock(); on = true; cancelAnimationFrame(raf);
+      lv.setPointerCapture(e.pointerId); lv.classList.add('held');
+      pivY = lv.getBoundingClientRect().top + PIV;
+    };
+    lv.onpointermove = e => {
+      if (!on || done) return;
+      th = Math.acos(Math.max(-1, Math.min(1, (pivY - e.clientY) / L)));
+      const n = Math.floor(th / NOTCH);
+      if (n !== notch) { notch = n; S.ratchet(); buzz(4); }
+      renderLever(th);
+      if (th >= Math.PI * 0.96) { done = true; on = false; lv.classList.remove('held'); renderLever(Math.PI); confirmOrder(); }
+    };
+    lv.onpointerup = lv.onpointercancel = () => {
+      if (!on) return; on = false; lv.classList.remove('held');
+      if (th > 0.15) { S.spring(); tell('Kéo <b>hết cỡ</b> xuống dưới thì máy mới nhận đơn.'); }
+      springTo(0, th); th = 0; notch = 0;
+    };
+    lv.onkeydown = e => {
+      if (done || !['Enter', ' ', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault(); done = true; S.unlock(); S.ratchet(); springTo(Math.PI, 0, confirmOrder);
+    };
+  }
+  async function confirmOrder() {
+    lv.classList.add('done'); lv.onpointerdown = lv.onkeydown = null;
+    S.clunk(); buzz([30, 20, 15]);
+    printer.classList.add('jolt'); setTimeout(() => printer.classList.remove('jolt'), 340);
+    led.classList.add('on');
+    $('mScreen').classList.add('ok'); $('mTitle').textContent = 'Đã nhận đơn'; S.beepOk();
+    tell('Đơn đã xác nhận. Máy đang in phiếu…');
+    await wait(550);
+    S.spring(); springTo(0, Math.PI);
+    await wait(350);
+    printSlip();
+  }
+
+  /* ---------- 2. print + tear ---------- */
+  async function printSlip() {
+    setStep(2, 'Máy đang in phiếu…');
+    $('mScreen').classList.add('busy'); $('mTitle').textContent = 'Đang in';
+    led.classList.add('blink'); printer.classList.add('printing');
+    paper.classList.add('printing'); paper.offsetWidth; paper.style.transform = 'translate(0px, 0px)';
+    S.printRun(2.3); await wait(2100);
+    await wait(150);
+    printer.classList.remove('printing'); led.classList.remove('blink');
+    paper.classList.remove('printing'); paper.classList.add('ready');
+    $('mScreen').classList.remove('busy'); $('mTitle').textContent = 'In xong'; S.beepOk();
+    tell('Bill in xong. Nắm tờ bill <b>vuốt sang trái hoặc phải</b> để xé theo răng cưa.');
+    tearBill();
+  }
+
+  // Xé bill: kéo càng xa thì vết rách càng chạy dọc răng cưa, bill xoay quanh góc còn dính.
+  function tearBill() {
+    let on = false, sx = 0, sy = 0, side = 1, torn = 0, prog = 0, chunk = -1, free = false, fx = 0, fy = 0, vx = 0, vy = 0, lt = 0;
+    const zig = pr => {
+      const pts = [];
+      for (let i = 0; i <= 20; i++) {
+        const x = i * 5, from = side > 0 ? x / 100 : (100 - x) / 100;   // vết rách bắt đầu ở mép đối diện, chạy theo chiều vuốt
+        pts.push(`${x}% ${from <= pr && i % 2 === 0 ? 7 : 0}px`);
+      }
+      paper.style.clipPath = pr > 0 ? `polygon(${pts.join(',')},100% 100%,0 100%)` : '';
+    };
+    const render = () => {
+      const ang = -side * (free ? 10 : prog * 14);
+      paper.style.transformOrigin = side > 0 ? '100% 0' : '0 0';
+      paper.style.transform = free ? `translate(${fx}px, ${fy}px) rotate(${ang}deg)` : `translate(0px, ${prog * 8}px) rotate(${ang}deg)`;
+    };
+    paper.onpointerdown = e => {
+      if (free) return;
+      on = true; sx = e.clientX; sy = e.clientY; S.unlock(); S.pick('paper');
+      paper.setPointerCapture(e.pointerId); paper.classList.add('held'); paper.style.transition = 'none';
+    };
+    paper.onpointermove = e => {
+      if (!on) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (free) {
+        const now = performance.now(), dt = Math.max(8, now - lt), nx = dx, ny = dy + 20;
+        vx = vx * 0.4 + (nx - fx) / dt * 0.6; vy = vy * 0.4 + (ny - fy) / dt * 0.6; lt = now;
+        fx = nx; fy = ny; render(); return;
+      }
+      // kéo sang phải thì rách từ bên phải, sang trái thì rách từ bên trái; đổi hướng sớm thì vết rách đổi bên
+      const want = dx > 6 ? 1 : dx < -6 ? -1 : side;
+      if (want !== side && torn < 0.3) { side = want; torn = 0; chunk = -1; }
+      const bw = paper.offsetWidth || 180, d = Math.abs(dx) + Math.max(0, dy) * 0.35;
+      prog = Math.max(torn, Math.min(1, d / (bw * 0.85)));
+      const c = Math.floor(prog * 10);
+      if (c > chunk) { chunk = c; S.ripPart(Math.min(9, c)); buzz(6); }
+      torn = Math.max(torn, prog * 0.9);   // vết rách đã chạy thì không liền lại
+      zig(prog); render();
+      if (prog >= 1) { free = true; torn = 1; zig(1); fx = dx; fy = dy; lt = performance.now(); $('feed').classList.add('free'); render(); buzz([10, 30, 10]); printer.classList.add('jolt'); }
+    };
+    paper.onpointerup = paper.onpointercancel = () => {
+      if (!on) return; on = false; paper.classList.remove('held');
+      if (free) { paper.onpointerdown = paper.onpointermove = paper.onpointerup = paper.onpointercancel = null; tear(fx, fy, vx, vy); return; }
+      paper.style.transition = 'transform .4s var(--pop)'; prog = torn; render();
+      if (torn > 0.1) tell('Rách được một đoạn rồi. <b>Kéo tiếp</b> cho đứt hẳn.');
+    };
+  }
+  // Quăng bill: bay tiếp theo hướng vừa vuốt cho tới khi ra khỏi màn hình, vừa bay vừa xoay và mờ dần.
+  async function tear(fx, fy, vx, vy) {
+    let sp = Math.hypot(vx, vy);
+    if (sp < 0.25) { vx = 0.35; vy = 0.9; sp = Math.hypot(vx, vy); }   // thả nhẹ tay: rơi chéo xuống
+    const L = window.LOCKED_SIZE || { w: innerWidth, h: innerHeight };
+    const dist = Math.max(L.w, L.h) * 1.1;
+    const tx = fx + vx / sp * dist, ty = fy + vy / sp * dist, spin = (vx >= 0 ? 1 : -1) * (25 + Math.min(40, sp * 20));
+    const dur = Math.max(0.45, Math.min(0.9, 1.1 / sp));
+    paper.classList.remove('ready');
+    paper.style.transition = `transform ${dur}s cubic-bezier(0.23,1,0.32,1), opacity ${dur}s linear`;
+    paper.style.transform = `translate(${tx}px, ${ty}px) rotate(${spin}deg)`;
+    paper.style.opacity = '0';
+    S.pick('paper');
+    tell('Đã xé bill. Lát nữa dán lên thùng.');
+    await wait(dur * 1000 + 250);
+    machine.classList.add('gone');
+    await wait(350);
+    outsideView();
+  }
+
+  /* ---------- 3. pack: outside view, then look inside ---------- */
+  const outside = $('outside'), tview = $('tview'), tbox = $('tbox'), floor = $('floor'), riders = $('riders');
+  function outsideView() {
+    setStep(3, 'Thùng carton đã mở sẵn. <b>Chạm vào thùng</b> để nhìn vào trong.');
+    outside.classList.remove('fade'); outside.classList.add('in');
+    outside.addEventListener('click', async () => {
+      outside.classList.add('zoom'); outside.disabled = true; S.flap();
+      await wait(180);
+      tview.classList.remove('fade');
+      await wait(420);
+      feed();
+    }, { once: true });
+  }
+  const ITEMS = [
+    ['img/mailer-box.svg', 'box', 'Hộp carton nhỏ'],
+    ['img/mailer-white.svg', 'bag', 'Túi niêm phong trắng'],
+    ['img/mailer-black.svg', 'bag dark', 'Túi niêm phong đen'],
+    ['img/mailer-box.svg', 'box small', 'Hộp carton nhỏ thứ hai']
+  ];
+  const SLOTS = [[5, 6, -4], [58, 4, 4], [8, 48, 6], [54, 60, -3]];
+  async function feed() {
+    let n = 0;
+    tell(`Hàng đang tới trên băng chuyền. Kéo từng món <b>thả vào thùng</b>.`);
+    $('count').textContent = `0/${ITEMS.length} món`;
+    const next = async () => {
+      if (n === ITEMS.length) return closeFlaps();
+      const [src, cls, alt] = ITEMS[n];
+      const kind = cls.includes('bag') ? 'bag' : 'box';
+      const r = document.createElement('div'); r.className = 'rider';
+      r.innerHTML = `<div class="item ${cls}"><img src="${src}" alt="${alt}"><span class="olabel">${short}</span></div>`;
+      riders.append(r);
+      tview.classList.add('rolling'); S.belt(); r.offsetWidth; r.classList.add('here');
+      await wait(1100); tview.classList.remove('rolling');
+      const it = r.firstElementChild;
+      draggable(it, { kind, onDrop: rect => {
+        const t = tbox.querySelector('.tb-body').getBoundingClientRect();
+        if (!inside(rect, t, 16)) return false;
+        drop(it, rect, n, kind); r.remove(); n++;
+        $('count').textContent = `${n}/${ITEMS.length} món`;
+        wait(380).then(next);
+        return true;
+      } });
+    };
+    next();
+  }
+  function drop(it, from, i, kind) {
+    const pl = it.cloneNode(true); pl.className = it.className.replace('held', '') + ' placed'; pl.style.transform = '';
+    const [l, t, rot] = SLOTS[i];
+    Object.assign(pl.style, { left: l + '%', top: t + '%' });
+    floor.append(pl);
+    const to = pl.getBoundingClientRect();
+    const dx = from.left - to.left, dy = from.top - to.top, s = from.width / to.width;
+    pl.style.transition = 'none';
+    pl.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`; pl.style.transformOrigin = '0 0';
+    pl.offsetWidth; pl.style.transition = '';
+    pl.style.transform = `rotate(${rot}deg)`;
+    setTimeout(() => { S.drop(kind); buzz(kind === 'box' ? 18 : 8); }, reduce ? 0 : 260);
+  }
+
+  /* ---------- 4. close flaps + tape ---------- */
+  async function closeFlaps() {
+    setStep(4, 'Đủ hàng rồi. Gập nắp thùng lại.');
+    riders.innerHTML = '';
+    await wait(300); tbox.classList.add('shut-1'); S.flap();
+    await wait(650); tbox.classList.add('shut-2'); S.flap();
+    await wait(700);
+    tapeTop();
+  }
+  function tapeTop() {
+    tell('Đặt ngón tay ở <b>đầu đường nối</b> rồi vuốt xuống để dán băng keo.');
+    const tapeEl = $('tbTape'), roll = $('tbRoll');
+    tbox.classList.add('can-tape');
+    let p = 0, on = false, snd = null, lastP = 0, lastT = 0;
+    const at = e => { const r = tapeEl.getBoundingClientRect(); return (e.clientY - r.top) / r.height; };
+    const draw = () => {
+      tbox.style.setProperty('--tp', (p * 100) + '%');
+      roll.style.backgroundPosition = `0 0, ${p * 260}px 0`;
+    };
+    p = 0.06; draw();
+    tbox.onpointerdown = e => {
+      if (at(e) > p + 0.25) return;
+      on = true; tbox.classList.add('taping'); tbox.setPointerCapture(e.pointerId);
+      snd = S.tape(); lastP = p; lastT = performance.now();
+    };
+    tbox.onpointermove = e => {
+      if (!on) return;
+      p = Math.max(p, Math.min(1, at(e))); draw();
+      const t = performance.now(), dt = Math.max(8, t - lastT);
+      snd.speed((p - lastP) / dt / 0.003); lastP = p; lastT = t;
+    };
+    tbox.onpointerup = tbox.onpointercancel = async () => {
+      if (!on) return; on = false; snd && snd.stop(); snd = null;
+      if (p < 0.92) { tell('Chưa kín đường nối. Vuốt tiếp từ chỗ băng keo đang dừng.'); return; }
+      p = 1; draw(); tbox.classList.add('sealed'); tbox.classList.remove('can-tape'); S.seal(); buzz(20);
+      tbox.onpointerdown = tbox.onpointermove = tbox.onpointerup = tbox.onpointercancel = null;
+      tell('Thùng đã kín.'); await wait(800);
+      tview.classList.add('out');
+      await wait(380);
+      belt.classList.remove('hide'); boxWrap.classList.remove('fade'); $('dTape').classList.add('on'); plop(box);
+      await wait(400); label();
+    };
+  }
+
+  /* ---------- 5. label ---------- */
+  function label() {
+    setStep(5, 'Kéo <b>tờ phiếu vừa xé</b> dán vào chỗ trống bên trái thùng.');
+    trayItems([]);
+    tray.innerHTML = `<div class="drag label" role="img" aria-label="Phiếu gửi vừa xé">${billHTML}</div>`;
+    const lb = tray.firstElementChild;
+    hint($('dLabel'), true);
+    draggable(lb, { kind: 'paper', onDrop: r => {
+      if (!inside(r, box.getBoundingClientRect(), 30)) return false;
+      lb.classList.add('gone'); hint($('dLabel'), false); $('dLabel').classList.add('on'); plop(box); S.drop('paper');
+      wait(450).then(stickers); return true;
+    } });
+  }
+
+  /* ---------- 6. stickers ---------- */
+  function stickers() {
+    setStep(6, 'Dán <b>tem quà</b> và <b>tem hàng dễ vỡ</b> lên mặt thùng.');
+    const pairs = [['img/tag.png', 'tag', 'Tem quà', $('dTag')], ['img/fragile.png', 'fragile', 'Tem hàng dễ vỡ', $('dFragile')]];
+    const els = trayItems(pairs.map(p => p.slice(0, 3)));
+    let left = 2;
+    els.forEach((el, i) => {
+      const d = pairs[i][3]; hint(d, true);
+      draggable(el, { kind: 'paper', onDrop: r => {
+        if (!inside(r, box.getBoundingClientRect(), 30)) return false;
+        el.classList.add('gone'); hint(d, false); d.classList.add('on'); plop(box); S.drop('paper');
+        if (--left === 0) (async () => {
+          tray.classList.add('hide'); tell('Thùng đã sẵn sàng. Sang máy quét…');
+          await wait(500); await travel(); scan();
+        })();
+        return true;
+      } });
+    });
+  }
+
+  /* ---------- 7. scan ---------- */
+  function scan() {
+    setStep(7, 'Kéo thùng <b>qua máy quét</b> sang phía bên phải.');
+    boxWrap.classList.add('small'); scanner.classList.add('show');
+    const sw = stage.getBoundingClientRect().width, bw = boxWrap.getBoundingClientRect().width * 0.62;
+    const x0 = -(sw / 2 - bw / 2 - 6);
+    boxWrap.style.transition = 'transform .4s cubic-bezier(0.23,1,0.32,1), width .4s cubic-bezier(0.23,1,0.32,1)';
+    boxWrap.style.width = 'min(calc(var(--vw)*40),180px)'; boxWrap.style.transform = `translate(${x0}px, 0px)`;
+    let done = false;
+    draggable(boxWrap, {
+      axis: 'x',
+      onMove: x => {
+        const cx = Math.max(x0, Math.min(-x0, x));
+        if (!done && cx > -4) { done = true; scanned(); }
+        return [cx, 0];
+      },
+      onDrop: () => true
+    });
+    async function scanned() {
+      scanner.classList.add('hit'); S.scan(); buzz(30);
+      await wait(250); scanner.classList.remove('hit');
+      $('fSender').textContent = C.sender || ''; $('fRecipient').textContent = C.recipient || '';
+      $('fDate').textContent = C.date || ''; $('fType').textContent = C.type || '';
+      sheet.classList.add('show');
+      [...sheet.querySelectorAll('dd span')].forEach((s, i) => { s.style.transitionDelay = (0.15 + i * 0.12) + 's'; });
+      tell('Mã đã khớp. Xem lại phiếu rồi đưa thùng ra xe.', 'Chất lên xe', load);
+    }
+  }
+
+  /* ---------- 8. truck ---------- */
+  function load() {
+    boxWrap.style.pointerEvents = 'none';
+    sheet.classList.remove('show'); scanner.classList.remove('show'); belt.classList.add('hide');
+    boxWrap.style.transition = 'none'; boxWrap.style.transform = 'translate(0px, 0px)'; boxWrap.style.width = 'min(calc(var(--vw)*34),150px)';
+    truckRear.classList.add('show');
+    setStep(8, 'Kéo thùng <b>vào trong khoang xe</b>.');
+    const clone = boxWrap.cloneNode(true); boxWrap.replaceWith(clone);   // drop the scan drag handlers
+    const bw = clone; bw.style.pointerEvents = ''; bw.style.transition = '';
+    draggable(bw, { onDrop: r => {
+      const t = truckRear.getBoundingClientRect();
+      const zone = { left: t.left + t.width * 60 / 320, right: t.left + t.width * 260 / 320, top: t.top + t.height * 40 / 300, bottom: t.top + t.height * 240 / 300 };
+      if (!inside(r, zone, 10)) return false;
+      bw.classList.add('fade'); $('stack').classList.add('on'); S.drop('box');
+      tell('Đã chất hàng lên xe.', 'Gửi hàng', send);
+      return true;
+    } });
+  }
+
+  /* ---------- 9. send + tracking ---------- */
+  async function notifySent() {
+    // Chưa nối email. Khi bật trong config.js, gửi qua EmailJS tại đây.
+    const n = C.notify || {};
+    if (!n.enabled || !window.emailjs) { console.info('notify: tắt (chưa cấu hình email)'); return; }
+    try { await window.emailjs.send(n.serviceId, n.templateId, { order: C.orderCode, recipient: C.recipient, date: C.date }, n.publicKey); } catch (e) { console.warn('notify failed', e); }
+  }
+  async function send() {
+    act.disabled = true; act.hidden = true; notifySent();
+    setStep(9, 'Đóng cửa thùng xe…');
+    truckRear.classList.add('shut'); S.door(0); S.door(0.18);
+    try { const t = await (await fetch('img/truck.svg')).text(); if (t.includes('<svg')) $('truck').innerHTML = t; } catch {}
+    await wait(1300);
+    truckRear.classList.remove('show'); await wait(350);
+    road.classList.add('show');
+    tell('Xe đã rời kho.');
+    drive();
+  }
+
+  // Xe chạy vào từ trái, tăng tốc dần tới giữa màn hình; đường và cột đèn trôi nhanh dần theo.
+  function drive() {
+    const truck = $('truck'), wheels = [...truck.querySelectorAll('#wheel-1, #wheel-2')];
+    const VMAX = 420, t0 = performance.now();
+    let off = 0, last = t0, arrived = false, x0 = null;
+    S.truck();
+    requestAnimationFrame(() => road.classList.add('go'));
+    if (reduce) { road.classList.add('arrived'); tell('Xe đã rời kho. Bạn có thể đóng trang này.'); return; }
+    const step = t => {
+      const dt = Math.min(0.05, (t - last) / 1000), el = (t - t0) / 1000; last = t;
+      const k = Math.max(0, Math.min(1, (el - 1.4) / 3)); off += VMAX * k * k * dt;
+      road.style.setProperty('--off', off.toFixed(1));
+      const x = truck.getBoundingClientRect().left; if (x0 === null) x0 = x;
+      const deg = (x - x0 + off) * 1.4;
+      wheels.forEach(w => { w.style.transform = `rotate(${deg}deg)`; });
+      if (!arrived && el > 3.2) { arrived = true; road.classList.add('arrived'); S.chime(); tell('Xe đã rời kho. Bạn có thể đóng trang này.'); }
+      if (road.classList.contains('show')) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  lever();
+}

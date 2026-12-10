@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -24 360 300">
+<defs><clipPath id="rim"><polygon points="40,95 150,40 260,95 150,150"/></clipPath></defs>
+<ellipse cx="150" cy="262" rx="135" ry="20" fill="#000" opacity=".25"/>
+<g stroke="#2a1d2e" stroke-width="5" stroke-linejoin="round">
+<polygon points="40,95 150,40 126,-10 16,45" fill="#f0c48f"/>
+<polygon points="150,40 260,95 284,45 174,-10" fill="#e3ad73"/>
+<polygon points="40,95 150,40 260,95 150,150" fill="#5e3b22"/>
+<g clip-path="url(#rim)">
+<polygon points="40,95 150,40 150,122 40,177" fill="#c98d55" stroke-width="3"/>
+<polygon points="150,40 260,95 260,177 150,122" fill="#9f6a3c" stroke-width="3"/>
+<polygon points="40,177 150,122 260,177 150,232" fill="#7d5130" stroke-width="3"/>
+</g>
+<polygon points="40,95 150,150 150,262 40,207" fill="#e0a96d"/>
+<polygon points="150,150 260,95 260,207 150,262" fill="#b97c45"/>
+<polygon points="40,95 150,150 104,178 -6,123" fill="#d99a5c"/>
+<polygon points="150,150 260,95 306,123 196,178" fill="#c4884e"/>
+</g>
+<g transform="matrix(1,.5,0,1,40,95)">
+<rect x="14" y="58" width="34" height="8" rx="4" fill="#fff" opacity=".35"/>
+</g>
+<g transform="matrix(1,-.5,0,1,150,150)" fill="none" stroke="#2a1d2e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M64 96V64m-11 11 11-11 11 11M86 96V64m-11 11 11-11 11 11"/>
+</g>
+</svg>
