@@ -239,14 +239,14 @@ button{font:inherit}
 .tview.rolling .tbelt::before{animation:rollers .5s linear infinite}
 @keyframes rollers{to{background-position:30px 0}}
 .riders{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none}
-.rider{position:absolute;left:50%;top:50%;translate:-50% -50%;transform:translateX(calc(var(--vw)*-110));transition:transform 1.1s var(--ease-out);pointer-events:auto}
+.rider{position:absolute;left:50%;top:50%;translate:-50% -50%;transform:translateX(calc(var(--vw)*-110));transition:transform .75s var(--ease-out);pointer-events:auto}
 .rider.here{transform:none}
 .item{position:relative;width:min(calc(var(--vw)*30),128px);cursor:grab;touch-action:none;container-type:inline-size;
   transition:transform .4s var(--pop),scale .2s var(--pop),rotate .2s var(--pop)}
 .item.bag{width:min(calc(var(--vw)*25),108px)}
 .item img{display:block;width:100%;pointer-events:none;-webkit-user-drag:none}
 .rider .item{filter:drop-shadow(0 8px 0 #0005)}
-.item.held{cursor:grabbing;scale:1.1;rotate:-5deg;filter:drop-shadow(0 16px 0 #0004);z-index:30}
+.item.held{will-change:transform;cursor:grabbing;scale:1.1;rotate:-5deg;filter:drop-shadow(0 16px 0 #0004);z-index:30}
 .olabel{position:absolute;left:var(--lx,50%);top:var(--ly,30%);width:46%;translate:-50% 0;rotate:var(--lr,-3deg);background:#fff;border:max(2px,1.6cqw) solid var(--outline);
   border-radius:3cqw;padding:4cqw 4cqw 3cqw;color:var(--outline);font:800 7.6cqw/1 var(--body);text-align:center;font-variant-numeric:tabular-nums}
 .olabel::before{content:"";display:block;height:11cqw;margin-bottom:2.5cqw;background:repeating-linear-gradient(90deg,var(--outline) 0 1.2cqw,#0000 1.2cqw 2cqw,var(--outline) 2cqw 2.6cqw,#0000 2.6cqw 3.8cqw)}
@@ -418,3 +418,9 @@ button{font:inherit}
 @media (orientation:landscape) and (pointer:coarse){.turn{display:grid}}
 
 .feed .paper{pointer-events:auto}
+
+/* 4 món cùng nằm trên băng chuyền: nhỏ lại một chút cho vừa hàng */
+.riders .item{width:min(calc(var(--vw)*21),92px)}
+.riders .item.bag{width:min(calc(var(--vw)*18),80px)}
+.riders .item.box.small{width:min(calc(var(--vw)*18),80px)}
+.riders .item::before{content:"";position:absolute;inset:-12px}

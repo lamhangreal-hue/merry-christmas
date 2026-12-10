@@ -48,8 +48,73 @@ window.SFX = (() => {
     return s;
   }
 
+  // Nhạc nền Giáng sinh nhỏ: "We Wish You a Merry Christmas" (dân ca, phạm vi công cộng),
+  // tự chơi bằng tiếng hộp nhạc + bè trầm, không dùng file ghi âm. Lặp đến khi gọi stop().
+  function music({ v = 0.11, bpm = 112 } = {}) {
+    if (!ctx || ctx.state !== 'running') { unlock(); return { stop() {} }; }
+    const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    const N = { D3: 50, E3: 52, Fs3: 54, G3: 55, A3: 57, B3: 59, C4: 60, Cs4: 61, D4: 62, Ds4: 63, E4: 64, Fs4: 66, G4: 67, A4: 69, B4: 71, C5: 72, G2: 43, A2: 45, B2: 47, C3: 48 };
+    // [nốt, số phách] — nhịp 3/4, có phách lấy đà D4 ở đầu
+    const MEL = [['D4',1],
+      ['G4',1],['G4',.5],['A4',.5],['G4',.5],['Fs4',.5], ['E4',1],['E4',1],['E4',1],
+      ['A4',1],['A4',.5],['B4',.5],['A4',.5],['G4',.5], ['Fs4',1],['D4',1],['D4',1],
+      ['B4',1],['B4',.5],['C5',.5],['B4',.5],['A4',.5], ['G4',1],['E4',1],['D4',.5],['D4',.5],
+      ['E4',1],['A4',1],['Fs4',1], ['G4',2]];
+    // mỗi ô nhịp: [bè trầm, hai nốt hợp âm]
+    const BAR = [['G2',['B3','D4']],['C3',['C4','E4']],['A2',['Cs4','E4']],['D3',['Fs3','A3']],
+                 ['B2',['A3','Ds4']],['E3',['G3','B3']],['C3',['A3','C4']],['G2',['B3','D4']]];
+    const beat = 60 / bpm, LOOP = 24 * beat;   // 8 ô x 3 phách; phách đà của vòng sau rơi đúng phách 3 ô cuối
+    const bus = ctx.createGain(); bus.gain.value = 0; bus.connect(ctx.destination);
+    const t0 = ctx.currentTime + 0.15;
+    bus.gain.setValueAtTime(0, t0); bus.gain.linearRampToValueAtTime(v, t0 + 2.5);
+    const box = (f, t, len, g) => {           // tiếng hộp nhạc: sin + bội âm, tắt dần
+      [[1, 1], [2, 0.32], [3.01, 0.12]].forEach(([m, a]) => {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f * m;
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * a, t + 0.006);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + len / m);
+        o.connect(e).connect(bus); o.start(t); o.stop(t + len / m + 0.05);
+      });
+    };
+    const bass = (f, t, len, g) => {
+      const o = ctx.createOscillator(), e = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + 0.02);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(e).connect(bus); o.start(t); o.stop(t + len + 0.05);
+    };
+    const sched = []; // [thời điểm trong vòng, hàm phát(t)]
+    MEL.reduce((acc, [n, d]) => { sched.push([acc * beat, t => box(hz(N[n]), t, 1.6, 0.5)]); return acc + d; }, 0);
+    BAR.forEach(([bn, ch], i) => {
+      const s0 = (1 + i * 3) * beat;
+      sched.push([s0, t => bass(hz(N[bn]), t, beat * 2.6, 0.55)]);
+      [1, 2].forEach(k => sched.push([s0 + k * beat, t => ch.forEach(c => box(hz(N[c]), t, 0.7, 0.13))]));
+    });
+    sched.sort((x, y) => x[0] - y[0]);
+    let loop = 0, i = 0, stopped = false;
+    const tick = () => {
+      if (stopped) return;
+      const horizon = ctx.currentTime + 0.35;
+      while (true) {
+        const at = t0 + loop * LOOP + sched[i][0];
+        if (at > horizon) break;
+        if (at >= ctx.currentTime - 0.02) sched[i][1](at);
+        if (++i >= sched.length) { i = 0; loop++; }
+      }
+    };
+    tick(); const id = setInterval(tick, 120);
+    return {
+      stop(fade = 1.2) {
+        if (stopped) return; stopped = true; clearInterval(id);
+        const n = ctx.currentTime; bus.gain.cancelScheduledValues(n); bus.gain.setValueAtTime(bus.gain.value, n);
+        bus.gain.linearRampToValueAtTime(0, n + fade); setTimeout(() => bus.disconnect(), fade * 1000 + 200);
+      }
+    };
+  }
+
   return {
     unlock,
+    music,
     // cần gạt
     ratchet() { play('ratchet', pick([0.08, 0.48, 0.88]), 0.16, { v: 0.35, rate: 0.8 + Math.random() * 0.12, fade: 0.05 }); },
     clunk() { play('lever', 0.05, 0.9, { v: 1 }); },

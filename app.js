@@ -76,8 +76,9 @@
       held = true; sx = e.clientX; sy = e.clientY;
       const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(el.style.transform || '');
       ox = m ? +m[1] : 0; oy = m ? +m[2] : 0;
-      el.setPointerCapture(e.pointerId); el.classList.add('held'); el._tr = el.style.transition; el.style.transition = 'none';
-      if (kind) S.pick(kind);
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      el.classList.add('held'); el._tr = el.style.transition; el.style.transition = 'none';
+      if (kind) { S.pick(kind); buzz(6); }
     });
     el.addEventListener('pointermove', e => {
       if (!held || el.dataset.lock) return;
@@ -85,9 +86,9 @@
       const p = onMove ? onMove(x, y) : null;
       el.style.transform = `translate(${p ? p[0] : x}px, ${p ? p[1] : y}px)`;
     });
-    const up = () => {
+    const up = e => {
       if (!held) return; held = false; el.classList.remove('held'); const rect = el.getBoundingClientRect(); el.style.transition = el._tr || '';
-      if (!onDrop(rect, el)) { el.style.transform = axis === 'x' ? el.style.transform : ''; if (kind) S.back(); }
+      if (!onDrop(rect, el, [e.clientX, e.clientY])) { el.style.transform = axis === 'x' ? el.style.transform : ''; if (kind) S.back(); }
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   }
@@ -287,30 +288,46 @@
     ['img/mailer-box.svg', 'box small', 'Hộp carton nhỏ thứ hai']
   ];
   const SLOTS = [[5, 6, -4], [58, 4, 4], [8, 48, 6], [54, 60, -3]];
+  // Cả 4 món chạy vào băng chuyền cùng lúc và kéo được ngay khi chạm, kể cả lúc còn đang chạy.
   async function feed() {
     let n = 0;
-    tell(`Hàng đang tới trên băng chuyền. Kéo từng món <b>thả vào thùng</b>.`);
+    tell(`Hàng tới rồi. Kéo từng món <b>thả vào thùng</b>, món nào trước cũng được.`);
     $('count').textContent = `0/${ITEMS.length} món`;
-    const next = async () => {
-      if (n === ITEMS.length) return closeFlaps();
-      const [src, cls, alt] = ITEMS[n];
+    const body = tbox.querySelector('.tb-body');
+    const hit = (rect, pt) => {
+      const t = body.getBoundingClientRect();
+      const fingerIn = pt[0] > t.left - 14 && pt[0] < t.right + 14 && pt[1] > t.top - 14 && pt[1] < t.bottom + 14;
+      return fingerIn || inside(rect, t, 30);
+    };
+    tview.classList.add('rolling'); S.belt(0.9);
+    const rs = ITEMS.map(([src, cls, alt], i) => {
       const kind = cls.includes('bag') ? 'bag' : 'box';
       const r = document.createElement('div'); r.className = 'rider';
-      r.innerHTML = `<div class="item ${cls}"><img src="${src}" alt="${alt}"><span class="olabel">${short}</span></div>`;
+      r.style.left = (12.5 + 25 * i) + '%';
+      r.style.transitionDelay = reduce ? '0s' : (ITEMS.length - 1 - i) * 60 + 'ms';
+      r.innerHTML = `<div class="item ${cls}"><img src="${src}" alt="${alt}" draggable="false"><span class="olabel">${short}</span></div>`;
       riders.append(r);
-      tview.classList.add('rolling'); S.belt(); r.offsetWidth; r.classList.add('here');
-      await wait(1100); tview.classList.remove('rolling');
       const it = r.firstElementChild;
-      draggable(it, { kind, onDrop: rect => {
-        const t = tbox.querySelector('.tb-body').getBoundingClientRect();
-        if (!inside(rect, t, 16)) return false;
-        drop(it, rect, n, kind); r.remove(); n++;
+      // Chạm lúc món còn đang chạy: giữ nó lại đúng chỗ đang thấy, rồi kéo theo tay.
+      it.addEventListener('pointerdown', () => {
+        const m = getComputedStyle(r).transform;
+        r.style.transition = 'none'; r.style.transform = m === 'none' ? 'none' : m;
+      });
+      draggable(it, { kind, onDrop: (rect, el, pt) => {
+        if (!hit(rect, pt)) {
+          r.style.transition = 'transform .35s var(--ease-out)'; r.style.transform = 'none';
+          return false;
+        }
+        drop(it, rect, i, kind); r.remove(); n++;
         $('count').textContent = `${n}/${ITEMS.length} món`;
-        wait(380).then(next);
+        if (n === ITEMS.length) wait(420).then(closeFlaps);
         return true;
       } });
-    };
-    next();
+      return r;
+    });
+    riders.offsetWidth;
+    rs.forEach(r => r.classList.add('here'));
+    wait(900).then(() => tview.classList.remove('rolling'));
   }
   function drop(it, from, i, kind) {
     const pl = it.cloneNode(true); pl.className = it.className.replace('held', '') + ' placed'; pl.style.transform = '';
@@ -477,6 +494,8 @@
     const VMAX = 420, t0 = performance.now();
     let off = 0, last = t0, arrived = false, x0 = null;
     S.truck();
+    // Nhạc nền Giáng sinh nhỏ phía sau tiếng xe, vào nhẹ sau khi xe lăn bánh.
+    setTimeout(() => { if (!window.__bgm) window.__bgm = S.music(); }, reduce ? 0 : 900);
     requestAnimationFrame(() => road.classList.add('go'));
     if (reduce) { road.classList.add('arrived'); tell('Xe đã rời kho. Bạn có thể đóng trang này.'); return; }
     const step = t => {
