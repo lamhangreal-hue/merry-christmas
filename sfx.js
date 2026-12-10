@@ -156,6 +156,40 @@ window.SFX = (() => {
     scan() { play('scan', 0, 1.0, { v: 0.3, rate: 0.8, fade: 0.3 }); },
     chime() { play('bells', 0.9, 2.6, { v: 0.4, rate: 0.85, fade: 1 }); },
     door(delay = 0) { play('spring', 0, 0.45, { v: 0.35, lp: 1400, delay }); play('box_tap', 0.83, 0.3, { v: 0.7, rate: 0.45, lp: 380, delay: delay + 0.55 }); },
-    truck() { play('truck', 0, 5, { v: 0.6, fade: 1.5 }); }
+    truck() { play('truck', 0, 5, { v: 0.6, fade: 1.5 }); },
+    // Rồ máy khi ấn giữ xe: lặp tiếng xe thật, nhanh và to dần theo k (0..1),
+    // cộng một lớp máy trầm (sawtooth qua lọc thấp) rít lên cao theo ga.
+    engine() {
+      if (!ctx || ctx.state !== 'running') { unlock(); return { set() {}, stop() {} }; }
+      const t = ctx.currentTime, g = ctx.createGain(); g.gain.value = 0; g.connect(out);
+      let src = null;
+      if (buf.truck) {
+        src = ctx.createBufferSource(); src.buffer = buf.truck; src.loop = true;
+        src.loopStart = 0.6; src.loopEnd = Math.min(4, buf.truck.duration - 0.1);
+        const sg = ctx.createGain(); sg.gain.value = 0.9 * (norm.truck || 1);
+        const slp = ctx.createBiquadFilter(); slp.type = 'lowpass'; slp.frequency.value = 900;
+        src.connect(slp).connect(sg).connect(g); src.start(t, 0.6);
+      }
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), og = ctx.createGain();
+      o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 38; o2.frequency.value = 19;
+      lp.type = 'lowpass'; lp.frequency.value = 240; lp.Q.value = 3; og.gain.value = 0.22;
+      o.connect(lp); o2.connect(lp); lp.connect(og).connect(g); o.start(t); o2.start(t);
+      g.gain.setTargetAtTime(0.75, t, 0.08);
+      return {
+        set(k) {
+          const n = ctx.currentTime, r = 0.68 + k * 0.42;
+          if (src) src.playbackRate.setTargetAtTime(r, n, 0.06);
+          o.frequency.setTargetAtTime(38 + k * 42, n, 0.1); o2.frequency.setTargetAtTime(19 + k * 21, n, 0.1);
+          lp.frequency.setTargetAtTime(240 + k * 520, n, 0.1);
+          g.gain.setTargetAtTime(0.55 + k * 0.45, n, 0.08);
+        },
+        stop() {
+          const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, 0.18);
+          o.frequency.setTargetAtTime(30, n, 0.2); if (src) src.playbackRate.setTargetAtTime(0.55, n, 0.2);
+          const end = n + 0.9; o.stop(end); o2.stop(end); if (src) src.stop(end);
+          setTimeout(() => g.disconnect(), 1000);
+        }
+      };
+    }
   };
 })();

@@ -489,23 +489,62 @@
   }
 
   // Xe chạy vào từ trái, tăng tốc dần tới giữa màn hình; đường và cột đèn trôi nhanh dần theo.
+  // Khi xe đã chạy ổn định: ấn giữ xe để tăng tốc (gió, xe chúi, máy rồ), thả ra thì chậm lại.
   function drive() {
-    const truck = $('truck'), wheels = [...truck.querySelectorAll('#wheel-1, #wheel-2')];
+    const truck = $('truck'), puff = $('puff'), wheels = [...truck.querySelectorAll('#wheel-1, #wheel-2')];
+    const blurs = [...truck.querySelectorAll('.wblur')];
     const VMAX = 420, t0 = performance.now();
-    let off = 0, last = t0, arrived = false, x0 = null;
+    let off = 0, last = t0, arrived = false, x0 = null, boost = 0, holding = false, engine = null, boosted = false;
     S.truck();
     // Nhạc nền Giáng sinh nhỏ phía sau tiếng xe, vào nhẹ sau khi xe lăn bánh.
     setTimeout(() => { if (!window.__bgm) window.__bgm = S.music(); }, reduce ? 0 : 900);
     requestAnimationFrame(() => road.classList.add('go'));
-    if (reduce) { road.classList.add('arrived'); tell('Xe đã rời kho. Bạn có thể đóng trang này.'); return; }
+
+    const press = () => {
+      if (!arrived || holding) return;
+      holding = true; road.classList.add('boosting'); S.unlock(); buzz(12);
+      puff.classList.remove('go'); void puff.offsetWidth; puff.classList.add('go');
+      engine = S.engine(); S.back();
+    };
+    const release = () => {
+      if (!holding) return;
+      holding = false; road.classList.remove('boosting');
+      if (engine) { engine.stop(); engine = null; }
+      if (!boosted) { boosted = true; road.classList.add('boosted'); }
+    };
+    truck.addEventListener('touchstart', e => { e.preventDefault(); press(); }, { passive: false });
+    truck.addEventListener('touchend', e => { e.preventDefault(); release(); }, { passive: false });
+    truck.addEventListener('touchcancel', release);
+    truck.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') { try { truck.setPointerCapture(e.pointerId); } catch {} press(); } });
+    truck.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') release(); });
+    truck.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') release(); });
+    truck.addEventListener('contextmenu', e => e.preventDefault());
+
+    if (reduce) {
+      road.classList.add('arrived'); arrived = true;
+      tell('Xe đang trên đường tới bạn. <b>Ấn giữ xe</b> để chạy nhanh hơn.');
+    }
     const step = t => {
       const dt = Math.min(0.05, (t - last) / 1000), el = (t - t0) / 1000; last = t;
-      const k = Math.max(0, Math.min(1, (el - 1.4) / 3)); off += VMAX * k * k * dt;
+      // tăng tốc nhanh khi giữ, hãm từ từ khi thả
+      boost += ((holding ? 1 : 0) - boost) * Math.min(1, dt * (holding ? 2.6 : 1.6));
+      if (boost < 0.002) boost = 0;
+      road.style.setProperty('--boost', boost.toFixed(3));
+      if (engine) engine.set(boost);
+      const k = reduce ? 1 : Math.max(0, Math.min(1, (el - 1.4) / 3));
+      off += VMAX * k * k * (1 + 2.2 * boost) * dt;
       road.style.setProperty('--off', off.toFixed(1));
-      const x = truck.getBoundingClientRect().left; if (x0 === null) x0 = x;
-      const deg = (x - x0 + off) * 1.4;
+      // Bánh lăn khớp mặt đường: góc = quãng đường / bán kính bánh trên màn hình.
+      const tr = truck.getBoundingClientRect(); if (x0 === null) x0 = tr.left;
+      const rpx = 21 * tr.width / 360, dist = tr.left - x0 + off;
+      const deg = dist / rpx * 57.2958;
+      const blur = boost * 0.6;   // bánh mờ dần thành vệt quay khi rồ ga
       wheels.forEach(w => { w.style.transform = `rotate(${deg}deg)`; });
-      if (!arrived && el > 3.2) { arrived = true; road.classList.add('arrived'); S.chime(); tell('Xe đã rời kho. Bạn có thể đóng trang này.'); }
+      blurs.forEach(b => b.setAttribute('opacity', blur.toFixed(2)));
+      if (!arrived && el > 3.2) {
+        arrived = true; road.classList.add('arrived'); S.chime();
+        tell('Xe đang trên đường tới bạn. <b>Ấn giữ xe</b> để chạy nhanh hơn.');
+      }
       if (road.classList.contains('show')) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

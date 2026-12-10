@@ -332,7 +332,7 @@ button{font:inherit}
 .arrive .code{display:inline-block;margin-top:14px;padding:6px 14px;border:3px solid var(--outline);background:var(--cream);color:var(--outline);border-radius:999px;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
 
 /* footer */
-.bottom{position:relative;z-index:25;pointer-events:none;display:grid;gap:14px;padding-top:10px;min-height:124px;align-content:end}
+.bottom{position:relative;z-index:25;pointer-events:none;display:grid;gap:14px;padding-top:10px;padding-bottom:30px;min-height:124px;align-content:end}
 .bottom .act,.bottom .hold{pointer-events:auto}
 .say{margin:0;text-align:center;font-size:17px;line-height:1.45;color:var(--ink);text-wrap:pretty;min-height:2.9em}
 .say b{color:var(--sun)}
@@ -424,3 +424,31 @@ button{font:inherit}
 .riders .item.bag{width:min(calc(var(--vw)*18),80px)}
 .riders .item.box.small{width:min(calc(var(--vw)*18),80px)}
 .riders .item::before{content:"";position:absolute;inset:-12px}
+
+/* ---------- ấn giữ xe tải để tăng tốc ---------- */
+.road{--boost:0}
+.road.arrived .truck{pointer-events:auto;cursor:pointer;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.road .truck::before{content:"";position:absolute;inset:-18px -10px}            /* vùng chạm rộng hơn xe */
+.road .truck svg,.road .truck img{pointer-events:none}
+/* xe chúi về trước và nhích lên khi tăng tốc (dùng rotate/scale riêng để không đụng animation bob) */
+.road .truck{rotate:calc(var(--boost) * -2.2deg);margin-left:calc(var(--boost) * 22px);transform-origin:20% 100%}
+/* gió: các vệt sáng lùa ngược chiều xe, rõ dần theo độ tăng tốc */
+.wind{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--boost);z-index:3}
+.wind i{position:absolute;left:100%;height:4px;width:38%;border-radius:4px;
+  background:linear-gradient(90deg,#fff0,#ffffffd9 35%,#fff0);box-shadow:0 0 6px #fff6;animation:gust .55s linear infinite}
+.wind i:nth-child(1){top:22%;animation-delay:-.05s}.wind i:nth-child(2){top:34%;width:22%;animation-delay:-.21s}
+.wind i:nth-child(3){top:46%;animation-delay:-.33s}.wind i:nth-child(4){top:55%;width:26%;animation-delay:-.12s}
+.wind i:nth-child(5){top:63%;width:40%;animation-delay:-.27s}.wind i:nth-child(6){top:71%;width:20%;animation-delay:-.38s}
+.wind i:nth-child(7){top:28%;width:16%;animation-delay:-.18s}.wind i:nth-child(8){top:78%;width:30%;animation-delay:-.08s}
+@keyframes gust{to{translate:calc(-100% - calc(var(--vw)*140)) 0}}
+/* khói xả phụt ra sau xe khi rồ máy */
+.road .puff{position:absolute;z-index:1;left:calc(50% - min(calc(var(--vw)*41),180px));bottom:calc(20% + 34px);width:26px;height:26px;border-radius:50%;
+  background:#cfc6dd;border:3px solid var(--outline);opacity:0;pointer-events:none}
+.road .puff.go{animation:puff .6s var(--ease-out) forwards}
+@keyframes puff{0%{opacity:.9;transform:translate(0,0) scale(.5)}100%{opacity:0;transform:translate(-70px,-18px) scale(1.6)}}
+.road .hold-hint{position:absolute;z-index:4;left:50%;bottom:calc(20% + 40px + min(calc(var(--vw)*82),360px) * .58);translate:-50% 0;
+  font:800 15px/1 var(--display);color:var(--outline);background:var(--sun);border:3px solid var(--outline);border-radius:999px;padding:7px 12px;
+  opacity:0;transform:translateY(6px);transition:opacity .3s var(--ease-out),transform .3s var(--ease-out);pointer-events:none;white-space:nowrap}
+.road.arrived .hold-hint{opacity:1;transform:none;transition-delay:.6s}
+.road.boosting .hold-hint,.road.boosted .hold-hint{opacity:0;transform:translateY(-6px);transition-delay:0s}
+@media (prefers-reduced-motion:reduce){.wind i{animation:none}.road .puff.go{animation:none}.road .truck{rotate:0deg;margin-left:0}}
