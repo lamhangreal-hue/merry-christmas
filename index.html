@@ -27,12 +27,27 @@
     if (locked || (touch && innerWidth > innerHeight)) return;
     locked = true;
     if (!ipad) W = Math.min(W, Math.round(innerWidth));   /* không bao giờ rộng hơn cửa sổ thật */
+    /* tính theo tỉ lệ khung nhìn, đúng cả khi iPad chưa kịp áp dụng width=600 */
+    var H = Math.min(Math.round(innerHeight * (ipad ? W / innerWidth : 1)), maxH);
     d.style.setProperty('--W', W + 'px');
-    d.style.setProperty('--H', Math.min(Math.round(innerHeight), maxH) + 'px');
-    window.LOCKED_SIZE = { w: W, h: Math.min(Math.round(innerHeight), maxH) };
+    d.style.setProperty('--H', H + 'px');
+    window.LOCKED_SIZE = { w: W, h: H };
   }
+  /* Chốt NGAY bây giờ, trước lần vẽ đầu tiên, để trang không hiện ở kích thước tạm rồi nhảy. */
+  lock();
   addEventListener('DOMContentLoaded', lock);
   addEventListener('resize', lock);          /* chỉ có tác dụng nếu mở trang lúc đang xoay ngang */
+  /* Giấu nội dung tới khi font của trang tải xong (tối đa 1,5 giây), để chữ không đổi cỡ rồi xê dịch. */
+  d.classList.add('boot');
+  var shown = false;
+  function show() { if (shown) return; shown = true; d.classList.remove('boot'); }
+  setTimeout(show, 1500);
+  if (document.fonts && document.fonts.ready) {
+    addEventListener('DOMContentLoaded', function () {
+      Promise.all([document.fonts.load('800 20px "Baloo 2"'), document.fonts.load('400 16px "Be Vietnam Pro"'), document.fonts.load('700 16px "Be Vietnam Pro"')])
+        .then(function () { return document.fonts.ready; }).then(function () { requestAnimationFrame(show); }, show);
+    });
+  } else addEventListener('load', show);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 })();
@@ -43,7 +58,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Baloo+2:wght@800&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="floor" aria-hidden="true"></div>
@@ -174,8 +189,8 @@
     </button>
   </footer>
 </div>
-<script src="config.js?v=9"></script>
-<script src="sfx.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="sfx.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

@@ -452,3 +452,7 @@ button{font:inherit}
 .road.arrived .hold-hint{opacity:1;transform:none;transition-delay:.6s}
 .road.boosting .hold-hint,.road.boosted .hold-hint{opacity:0;transform:translateY(-6px);transition-delay:0s}
 @media (prefers-reduced-motion:reduce){.wind i{animation:none}.road .puff.go{animation:none}.road .truck{rotate:0deg;margin-left:0}}
+
+/* lúc mới mở: giấu khung chơi tới khi kích thước và font đã sẵn sàng, rồi hiện một lần */
+.app{transition:opacity .28s var(--ease-out)}
+.boot .app{opacity:0;transition:none}
