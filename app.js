@@ -555,9 +555,11 @@
   renderLever(0);
   preloadAll().then(startShift);
 
-  // Màn hình chờ: tải trước mọi hình, âm thanh và font rồi mới cho vào ca.
-  // Hiện tối thiểu 0,8 giây cho khỏi chớp; quá 12 giây thì vẫn vào (mạng quá chậm).
+  // Màn hình chờ: tải trước mọi hình, font và BẮT BUỘC đủ âm thanh rồi mới cho vào ca.
+  // Hình và font: tối đa 12 giây (mạng chậm vẫn vào được). Âm thanh: không giới hạn,
+  // file nào hỏng thì tự thử lại; vẫn hỏng thì hiện nút "Thử lại".
   async function preloadAll() {
+    window.__loaderAlive = true;
     const IMGS = ['carton-open.svg', 'fragile.png', 'mailer-black.svg', 'mailer-box.svg', 'mailer-white.svg', 'scanner.svg',
       'tag.png', 'truck-rear.svg', 'truck.svg', 'lamp.svg', 'tape-v2.jpg'].map(f => 'img/' + f);
     const img = src => new Promise(res => { const i = new Image(); i.onload = i.onerror = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(res); i.src = src; });
@@ -565,27 +567,40 @@
       ? [document.fonts.load('800 20px "Baloo 2"'), document.fonts.load('400 16px "Be Vietnam Pro"'),
          document.fonts.load('600 16px "Be Vietnam Pro"'), document.fonts.load('700 16px "Be Vietnam Pro"')]
       : [];
-    const tasks = [...IMGS.map(img), ...(S.loads ? S.loads() : []), ...fonts];
-    const fill = $('ldFill'), text = $('ldText'), pct = $('ldPct'), loader = $('loader'), total = tasks.length;
     const sleep = ms => new Promise(r => setTimeout(r, ms));   // wait() rút ngắn khi giảm chuyển động, ở đây cần thời gian thật
-    let done = 0, shown = 0, finished = false;
-    tasks.forEach(t => Promise.resolve(t).catch(() => {}).then(() => { done++; }));
-    const all = Promise.all(tasks.map(t => Promise.resolve(t).catch(() => {})))
-      .then(() => document.fonts ? document.fonts.ready : null);
-    Promise.race([all, sleep(12000)]).then(() => { finished = true; });
-    // Số hiển thị đuổi theo tiến độ thật nhưng không nhanh hơn 0→100% trong 1,6 giây,
-    // nên kể cả khi tải tức thì vẫn thấy thanh chạy rõ ràng tới 100%.
+    const fill = $('ldFill'), text = $('ldText'), pct = $('ldPct'), loader = $('loader'), retry = $('ldRetry');
+    const others = [...IMGS.map(img), ...fonts];
+    const SND = S.total || 0;
+    const total = others.length + SND;
+    let otherDone = 0, othersOk = false, soundsOk = SND === 0, failed = false, shown = 0;
+    others.forEach(t => Promise.resolve(t).catch(() => {}).then(() => { otherDone++; }));
+    Promise.race([Promise.all(others.map(t => Promise.resolve(t).catch(() => {}))).then(() => document.fonts && document.fonts.ready), sleep(12000)])
+      .then(() => { othersOk = true; });
+    const waitSounds = async list => {
+      const res = await Promise.all(list);
+      if (res.every(Boolean)) { soundsOk = true; return; }
+      failed = true; retry.hidden = false;
+      text.textContent = `Chưa tải được ${SND - S.ready()} âm thanh. Kiểm tra mạng rồi bấm Thử lại.`;
+    };
+    retry.onclick = () => {
+      retry.hidden = true; failed = false; S.unlock();
+      waitSounds(S.retry());
+    };
+    if (SND) waitSounds(S.loads());
+
+    // Số hiển thị đuổi theo tiến độ thật, không nhanh hơn 0→100% trong 1,6 giây.
+    // Dùng setTimeout (không phải rAF) để trang bị ẩn vẫn chạy tiếp.
     const MAXRATE = reduce ? 4 : 1 / 1.6;
-    // Dùng đồng hồ thật (setTimeout) thay vì requestAnimationFrame: trang bị ẩn thì rAF dừng hẳn,
-    // còn setTimeout vẫn chạy (chậm hơn), nên thanh luôn tới được 100%.
     await new Promise(res => {
       let last = performance.now();
       const step = () => {
         const t = performance.now(), dt = Math.min(0.5, (t - last) / 1000); last = t;
-        const real = finished ? 1 : Math.min(0.99, done / total);
+        const snd = S.ready ? S.ready() : 0;
+        const real = othersOk && soundsOk ? 1 : Math.min(0.99, ((othersOk ? others.length : otherDone) + snd) / total);
         shown = Math.min(real, shown + MAXRATE * dt, 1);
         fill.style.setProperty('--p', shown.toFixed(4));
         pct.textContent = Math.floor(shown * 100) + '%';
+        if (!failed) text.textContent = SND && snd < SND ? `Đang tải âm thanh… ${snd}/${SND}` : 'Đang chuẩn bị kho hàng…';
         if (shown >= 1) return res();
         setTimeout(step, 16);
       };

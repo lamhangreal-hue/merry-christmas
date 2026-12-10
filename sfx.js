@@ -13,13 +13,25 @@ window.SFX = (() => {
     const warm = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 220; warm.gain.value = 5;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4;
     out.connect(lp).connect(warm).connect(comp).connect(ctx.destination);
-    loads = FILES.map(async n => {
+    loads = FILES.map(loadOne);
+  }
+  // Tải + giải mã một file, thử lại tối đa 3 lần. Trả về true khi đã sẵn sàng phát.
+  function decode(ab) {   // hỗ trợ cả kiểu callback của Safari cũ
+    return new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+  }
+  async function loadOne(n) {
+    if (buf[n]) return true;
+    for (let k = 0; k < 3; k++) {
       try {
-        const b = await ctx.decodeAudioData(await (await fetch('sfx/' + n + '.mp3')).arrayBuffer());
+        const r = await fetch('sfx/' + n + '.mp3', k ? { cache: 'reload' } : undefined);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const b = await decode(await r.arrayBuffer());
         let pk = 0; const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 7) pk = Math.max(pk, Math.abs(d[i]));
         buf[n] = b; norm[n] = pk > 0 ? Math.min(4, 0.8 / pk) : 1;
-      } catch (e) { console.warn('sfx', n, e); }
-    });
+        return true;
+      } catch (e) { console.warn('sfx', n, 'lần', k + 1, e); await new Promise(r => setTimeout(r, 700 * (k + 1))); }
+    }
+    return false;
   }
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -115,6 +127,9 @@ window.SFX = (() => {
 
   return {
     loads: () => loads,
+    total: FILES.length,
+    ready: () => FILES.filter(n => buf[n]).length,
+    retry() { loads = ctx ? FILES.map(loadOne) : []; return loads; },
     unlock,
     music,
     // cần gạt
