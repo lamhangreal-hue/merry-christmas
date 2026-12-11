@@ -1,7 +1,7 @@
 // Thông tin hiện ra sau khi quét mã vạch. Đang là dữ liệu mẫu: thay bằng thông tin thật.
 window.GIFT_CONFIG = {
-  sender: 'Ông già Noel',
-  recipient: 'Người bạn thân',
+  sender: 'Anh trai Noel',
+  recipient: 'Xuân Quỳnh',
   address: 'Giao tận tay, đêm Giáng sinh',
   date: '24.12.2026',
   type: 'Quà Giáng sinh · hàng dễ vỡ',
