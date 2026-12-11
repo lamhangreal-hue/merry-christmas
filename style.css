@@ -44,7 +44,7 @@ button{font:inherit}
 .count{font:700 14px/1 var(--body);color:var(--outline);background:var(--sun);padding:6px 10px;border-radius:999px;
   border:3px solid var(--outline);font-variant-numeric:tabular-nums;white-space:nowrap}
 .count:empty{display:none}
-.steps{width:100%;display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+.steps{width:100%;display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
 .steps i{height:10px;border-radius:6px;background:var(--line);border:2px solid var(--outline);transition:background-color .3s var(--ease-out),scale .3s var(--pop)}
 .steps i.on{background:var(--red);scale:1 1.25}
 .steps i.done{background:var(--sun)}
@@ -497,3 +497,30 @@ button{font:inherit}
 .loader.tap .ld-text{font:800 19px/1.3 var(--display);color:var(--ink);animation:ld-pulse 1.1s var(--ease-io) infinite alternate}
 @keyframes ld-pulse{from{opacity:.55}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.loader.tap .ld-text{animation:none}}
+
+/* thùng rơi từ trên màn hình xuống: rơi nhanh dần, chạm đất thì bẹp xuống rồi nảy nhẹ */
+.outside.fall{animation:fall .9s linear both}
+@keyframes fall{
+  0%{transform:translateY(calc(var(--vh)*-75)) rotate(-4deg);animation-timing-function:cubic-bezier(.55,0,1,.45)}
+  48%{transform:translateY(0) rotate(0) scale(1.12,.84);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  64%{transform:translateY(-14px) scale(.96,1.05);animation-timing-function:cubic-bezier(.55,0,1,.45)}
+  78%{transform:translateY(0) scale(1.04,.95);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  100%{transform:none}}
+.outside{transform-origin:50% 92%}
+.stage.shake{animation:shake .26s var(--ease-out)}
+@keyframes shake{25%{translate:0 5px}55%{translate:0 -2px}80%{translate:0 1px}}
+
+/* bước đặt thùng lên băng chuyền */
+.box-wrap.lifted{cursor:grab;touch-action:none;z-index:6}
+.box-wrap.lifted .box{filter:drop-shadow(0 26px 0 #0003)}
+.box-wrap.lifted.held{cursor:grabbing}
+.box-wrap.lifted.held .box{scale:1.04;filter:drop-shadow(0 34px 0 #0003)}
+.drop-zone{position:absolute;z-index:3;border:4px dashed var(--sun);border-radius:18px;opacity:0;pointer-events:none;
+  transition:opacity .25s var(--ease-out),background-color .15s var(--ease-out)}
+.drop-zone.show{opacity:1;animation:pulse 1.2s var(--ease-io) infinite}
+.drop-zone.near{background:#ffcf4a33;animation:none}
+
+/* dán tem tự do: cả mặt thùng là vùng dán */
+.box.target{outline:4px dashed var(--sun);outline-offset:6px;animation:pulse-o 1.2s var(--ease-io) infinite}
+@keyframes pulse-o{50%{outline-color:#ffcf4a55}}
+@media (prefers-reduced-motion:reduce){.outside.fall,.stage.shake,.drop-zone.show,.box.target{animation:none}}

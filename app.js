@@ -8,7 +8,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduce ? Math.min(ms, 120) : ms));
 
-  const STEPS = ['Nhận đơn', 'In phiếu', 'Xếp hàng', 'Dán băng keo', 'Dán phiếu', 'Dán tem', 'Quét mã', 'Lên xe', 'Giao hàng'];
+  const STEPS = ['Nhận đơn', 'In phiếu', 'Xếp hàng', 'Dán băng keo', 'Lên băng chuyền', 'Dán phiếu', 'Dán tem', 'Quét mã', 'Lên xe', 'Giao hàng'];
   const N = STEPS.length;
   let onAct = null;
   const code = C.orderCode || '';
@@ -264,9 +264,9 @@
     const L = window.LOCKED_SIZE || { w: innerWidth, h: innerHeight };
     const dist = Math.max(L.w, L.h) * 1.1;
     const tx = fx + vx / sp * dist, ty = fy + vy / sp * dist, spin = (vx >= 0 ? 1 : -1) * (25 + Math.min(40, sp * 20));
-    const dur = Math.max(0.45, Math.min(0.9, 1.1 / sp));
+    const dur = Math.max(0.8, Math.min(1.35, 1.7 / sp));   // bay chậm hơn để kịp nhìn tờ phiếu
     paper.classList.remove('ready');
-    paper.style.transition = `transform ${dur}s cubic-bezier(0.23,1,0.32,1), opacity ${dur}s linear`;
+    paper.style.transition = `transform ${dur}s cubic-bezier(0.25,0.8,0.35,1), opacity ${dur * 0.5}s linear ${dur * 0.5}s`;
     paper.style.transform = `translate(${tx}px, ${ty}px) rotate(${spin}deg)`;
     paper.style.opacity = '0';
     S.pick('paper');
@@ -281,7 +281,13 @@
   const outside = $('outside'), tview = $('tview'), tbox = $('tbox'), floor = $('floor'), riders = $('riders');
   function outsideView() {
     setStep(3, 'Thùng carton đã mở sẵn. <b>Chạm vào thùng</b> để nhìn vào trong.');
-    outside.classList.remove('fade'); outside.classList.add('in');
+    outside.classList.remove('fade'); outside.disabled = true;
+    if (reduce) { outside.classList.add('in'); S.thud(); outside.disabled = false; }
+    else {
+      outside.classList.add('fall');
+      setTimeout(() => { S.thud(); buzz(35); stage.classList.add('shake'); }, 430);   // chạm đất ở 430ms của cú rơi
+      setTimeout(() => { stage.classList.remove('shake'); outside.classList.remove('fall'); outside.disabled = false; }, 900);
+    }
     outside.addEventListener('click', async () => {
       outside.classList.add('zoom'); outside.disabled = true; S.flap();
       await wait(180);
@@ -374,14 +380,14 @@
     p = 0.06; draw();
     tbox.onpointerdown = e => {
       if (at(e) > p + 0.25) return;
-      on = true; tbox.classList.add('taping'); tbox.setPointerCapture(e.pointerId);
+      on = true; tbox.classList.add('taping'); try { tbox.setPointerCapture(e.pointerId); } catch {}
       snd = S.tape(); lastP = p; lastT = performance.now();
     };
     tbox.onpointermove = e => {
       if (!on) return;
       p = Math.max(p, Math.min(1, at(e))); draw();
       const t = performance.now(), dt = Math.max(8, t - lastT);
-      snd.speed((p - lastP) / dt / 0.003); lastP = p; lastT = t;
+      snd && snd.speed((p - lastP) / dt / 0.003); lastP = p; lastT = t;
     };
     tbox.onpointerup = tbox.onpointercancel = async () => {
       if (!on) return; on = false; snd && snd.stop(); snd = null;
@@ -391,14 +397,63 @@
       tell('Thùng đã kín.'); await wait(800);
       tview.classList.add('out');
       await wait(380);
-      belt.classList.remove('hide'); boxWrap.classList.remove('fade'); $('dTape').classList.add('on'); plop(box);
-      await wait(400); label();
+      $('dTape').classList.add('on');
+      toBelt();
     };
   }
 
-  /* ---------- 5. label ---------- */
+  /* ---------- 5. đặt thùng lên băng chuyền ---------- */
+  // Thùng hiện ở phía trên, người chơi nắm kéo xuống ô nét đứt trên băng chuyền.
+  // Thả gần đúng chỗ thì thùng hít vào băng, kêu bịch, rồi băng chuyền chở sang phải tới bước dán phiếu.
+  function toBelt() {
+    setStep(5, 'Nắm thùng <b>đặt lên băng chuyền</b> ở bên dưới.');
+    belt.classList.remove('hide');
+    const zone = document.createElement('div'); zone.className = 'drop-zone'; stage.append(zone);
+    // đo chỗ nghỉ của thùng trên băng (vị trí gốc) trước khi nhấc thùng lên
+    boxWrap.style.transition = 'none'; boxWrap.style.transform = 'translate(0px, 0px)'; boxWrap.classList.remove('fade');
+    const sr = stage.getBoundingClientRect(), rest = boxWrap.getBoundingClientRect();
+    Object.assign(zone.style, { left: (rest.left - sr.left - 6) + 'px', top: (rest.top - sr.top - 6) + 'px', width: (rest.width + 12) + 'px', height: (rest.height + 12) + 'px' });
+    const LIFT = -Math.min(rest.top - sr.top - 10, sr.height * 0.38);
+    let x = 0, y = LIFT, sx = 0, sy = 0, ox = 0, oy = 0, on = false, done = false;
+    const put = (tr) => { boxWrap.style.transition = tr || 'none'; boxWrap.style.transform = `translate(${x}px, ${y}px)`; };
+    boxWrap.classList.add('lifted');
+    // thùng hạ từ trên xuống chỗ chờ
+    y = LIFT - 80; put(); boxWrap.style.opacity = '0'; boxWrap.offsetWidth;
+    y = LIFT; boxWrap.style.opacity = ''; put('transform .45s cubic-bezier(0.23,1,0.32,1), opacity .2s');
+    zone.offsetWidth; zone.classList.add('show');
+    boxWrap.onpointerdown = e => {
+      if (done) return; on = true; sx = e.clientX; sy = e.clientY; ox = x; oy = y;
+      try { boxWrap.setPointerCapture(e.pointerId); } catch {}
+      boxWrap.classList.add('held'); S.pick('box'); buzz(6); put();
+    };
+    boxWrap.onpointermove = e => {
+      if (!on) return;
+      x = ox + e.clientX - sx; y = Math.min(12, oy + e.clientY - sy); put();
+      zone.classList.toggle('near', Math.abs(x) < 110 && y > LIFT * 0.45);
+    };
+    boxWrap.onpointerup = boxWrap.onpointercancel = async () => {
+      if (!on) return; on = false; boxWrap.classList.remove('held');
+      if (!(Math.abs(x) < 110 && y > LIFT * 0.45)) {   // chưa tới băng: thùng bay về chỗ chờ
+        x = 0; y = LIFT; put('transform .4s cubic-bezier(0.23,1,0.32,1)'); S.back();
+        tell('Kéo thùng xuống <b>ô vàng trên băng chuyền</b> rồi thả tay.');
+        return;
+      }
+      done = true; boxWrap.onpointerdown = boxWrap.onpointermove = boxWrap.onpointerup = boxWrap.onpointercancel = null;
+      x = 0; y = 0; put('transform .22s cubic-bezier(0.5,0,0.75,0)');   // hít xuống băng, nhanh dần như rơi
+      zone.classList.remove('show', 'near');
+      await wait(220);
+      boxWrap.classList.remove('lifted'); boxWrap.style.transition = ''; boxWrap.style.transform = '';
+      plop(box); S.thud(); buzz(25); stage.classList.add('shake');
+      await wait(260); stage.classList.remove('shake'); zone.remove();
+      tell('Thùng đã lên băng chuyền. Đang chuyển sang bàn dán phiếu…');
+      await wait(350); await travel();
+      label();
+    };
+  }
+
+  /* ---------- 6. label ---------- */
   function label() {
-    setStep(5, 'Kéo <b>tờ phiếu vừa xé</b> dán vào chỗ trống bên trái thùng.');
+    setStep(6, 'Kéo <b>tờ phiếu vừa xé</b> dán vào chỗ trống bên trái thùng.');
     trayItems([]);
     tray.innerHTML = `<div class="drag label" role="img" aria-label="Phiếu gửi vừa xé">${billHTML}</div>`;
     const lb = tray.firstElementChild;
@@ -410,18 +465,30 @@
     } });
   }
 
-  /* ---------- 6. stickers ---------- */
+  /* ---------- 7. stickers ---------- */
+  // Tem dán ở đâu cũng được, miễn là trên mặt thùng: tem nằm đúng chỗ ngón tay thả, xoay nhẹ cho tự nhiên.
   function stickers() {
-    setStep(6, 'Dán <b>tem quà</b> và <b>tem hàng dễ vỡ</b> lên mặt thùng.');
+    setStep(7, 'Dán <b>tem quà</b> và <b>tem hàng dễ vỡ</b> lên mặt thùng, chỗ nào cũng được.');
     const pairs = [['img/tag.png', 'tag', 'Tem quà', $('dTag')], ['img/fragile.png', 'fragile', 'Tem hàng dễ vỡ', $('dFragile')]];
     const els = trayItems(pairs.map(p => p.slice(0, 3)));
+    box.classList.add('target');
     let left = 2;
     els.forEach((el, i) => {
-      const d = pairs[i][3]; hint(d, true);
-      draggable(el, { kind: 'paper', onDrop: r => {
-        if (!inside(r, box.getBoundingClientRect(), 30)) return false;
-        el.classList.add('gone'); hint(d, false); d.classList.add('on'); plop(box); S.drop('paper');
+      const d = pairs[i][3];
+      draggable(el, { kind: 'paper', onDrop: (r, _, pt) => {
+        const b = box.getBoundingClientRect();
+        const [cx, cy] = centre(r);
+        const onBox = (pt[0] > b.left && pt[0] < b.right && pt[1] > b.top && pt[1] < b.bottom) || (cx > b.left && cx < b.right && cy > b.top && cy < b.bottom);
+        if (!onBox) return false;
+        // đặt tem: tâm tem tại chỗ thả, giữ trọn trong mặt thùng
+        d.style.left = '0'; d.style.top = '0';
+        const w = d.offsetWidth || b.width * 0.3, h = d.offsetHeight || w * 0.7;
+        const lx = Math.max(2, Math.min(b.width - w - 2, cx - b.left - w / 2)), ly = Math.max(2, Math.min(b.height - h - 2, cy - b.top - h / 2));
+        d.style.left = (lx / b.width * 100) + '%'; d.style.top = (ly / b.height * 100) + '%';
+        d.style.rotate = ((Math.random() * 14) - 7).toFixed(1) + 'deg';
+        el.classList.add('gone'); d.classList.add('on'); plop(box); S.sticker(); buzz(14);
         if (--left === 0) (async () => {
+          box.classList.remove('target');
           tray.classList.add('hide'); tell('Thùng đã sẵn sàng. Sang máy quét…');
           await wait(500); await travel(); scan();
         })();
@@ -430,9 +497,9 @@
     });
   }
 
-  /* ---------- 7. scan ---------- */
+  /* ---------- 8. scan ---------- */
   function scan() {
-    setStep(7, 'Kéo thùng <b>qua máy quét</b> sang phía bên phải.');
+    setStep(8, 'Kéo thùng <b>qua máy quét</b> sang phía bên phải.');
     boxWrap.classList.add('small'); scanner.classList.add('show');
     const sw = stage.getBoundingClientRect().width, bw = boxWrap.getBoundingClientRect().width * 0.62;
     const x0 = -(sw / 2 - bw / 2 - 6);
@@ -459,13 +526,13 @@
     }
   }
 
-  /* ---------- 8. truck ---------- */
+  /* ---------- 9. truck ---------- */
   function load() {
     boxWrap.style.pointerEvents = 'none';
     sheet.classList.remove('show'); scanner.classList.remove('show'); belt.classList.add('hide');
     boxWrap.style.transition = 'none'; boxWrap.style.transform = 'translate(0px, 0px)'; boxWrap.style.width = 'min(calc(var(--vw)*34),150px)';
     truckRear.classList.add('show');
-    setStep(8, 'Kéo thùng <b>vào trong khoang xe</b>.');
+    setStep(9, 'Kéo thùng <b>vào trong khoang xe</b>.');
     const clone = boxWrap.cloneNode(true); boxWrap.replaceWith(clone);   // drop the scan drag handlers
     const bw = clone; bw.style.pointerEvents = ''; bw.style.transition = '';
     draggable(bw, { onDrop: r => {
@@ -487,7 +554,7 @@
   }
   async function send() {
     act.disabled = true; act.hidden = true; notifySent();
-    setStep(9, 'Đóng cửa thùng xe…');
+    setStep(10, 'Đóng cửa thùng xe…');
     truckRear.classList.add('shut'); S.door(0); S.door(0.18);
     try { const t = await (await fetch('img/truck.svg')).text(); if (t.includes('<svg')) $('truck').innerHTML = t; } catch {}
     await wait(1300);

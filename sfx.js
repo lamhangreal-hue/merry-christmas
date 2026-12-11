@@ -173,6 +173,34 @@ window.SFX = (() => {
       };
     },
     seal() { play('box_tap', 1.68, 0.25, { v: 0.8, rate: 0.85 }); },
+    // thùng rơi xuống sàn: một tiếng bịch trầm. Sóng sine tụt từ 120 xuống 40 Hz cho phần "ụp" dưới đáy,
+    // thêm tiếng gõ carton hạ tông và một chút tiếng ồn lọc thấp cho phần "bịch".
+    thud() {
+      play('box_tap', 0.28, 0.4, { v: 0.9, rate: 0.42, lp: 420, fade: 0.2 });
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.32);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.connect(g).connect(out); o.start(t); o.stop(t + 0.5);
+      const n = ctx.createBufferSource(), nb = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate), d = nb.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const f = ctx.createBiquadFilter(), ng = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 260; ng.gain.value = 0.9;
+      n.buffer = nb; n.connect(f).connect(ng).connect(out); n.start(t);
+    },
+    // dán tem: một tiếng "bộp" giòn, vui tai. Tiếng vỗ giấy ngắn, kèm một nốt tụt nhanh nghe như miếng dán bám chặt.
+    sticker() {
+      play('paper_drop', 0.25, 0.22, { v: 0.55, rate: 1.25, fade: 0.08 });
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      const n = ctx.createBufferSource(), nb = ctx.createBuffer(1, ctx.sampleRate * 0.06, ctx.sampleRate), d = nb.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+      const bp = ctx.createBiquadFilter(), ng = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.8; ng.gain.value = 1.1;
+      n.buffer = nb; n.connect(bp).connect(ng).connect(out); n.start(t);
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.11);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(g).connect(out); o.start(t); o.stop(t + 0.2);
+    },
     scan() { play('scan', 0, 1.0, { v: 0.3, rate: 0.8, fade: 0.3 }); },
     chime() { play('bells', 0.9, 2.6, { v: 0.4, rate: 0.85, fade: 1 }); },
     door(delay = 0) { play('spring', 0, 0.45, { v: 0.35, lp: 1400, delay }); play('box_tap', 0.83, 0.3, { v: 0.7, rate: 0.45, lp: 380, delay: delay + 0.55 }); },
