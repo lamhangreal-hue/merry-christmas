@@ -157,7 +157,12 @@ button{font:inherit}
 
 .feed{position:absolute;z-index:1;pointer-events:none;left:9%;right:9%;top:calc(100% - 22px);height:calc(var(--vh)*80);clip-path:inset(0 calc(var(--vw)*-200) calc(var(--vh)*-200) calc(var(--vw)*-200))}
 .feed.free{clip-path:none}
-.paper{position:relative;z-index:4;width:100%;transform:translateY(-101%);touch-action:none;cursor:grab;transform-origin:50% 0}
+.paper{position:relative;z-index:4;width:100%;margin-top:31px;transform:translateY(calc(-101% - 31px));touch-action:none;cursor:grab;transform-origin:50% 0}
+/* giấy dư: phần giấy còn kẹt trong máy in, ló ra dưới miệng máy một đoạn; xé xong nó ở lại với mép răng cưa */
+.stub{position:absolute;z-index:3;left:0;right:0;top:0;height:38px;background:#fbfbf7;opacity:0;pointer-events:none;
+  clip-path:polygon(0 0,100% 0,100% 100%,95% calc(100% - 7px),90% 100%,85% calc(100% - 7px),80% 100%,75% calc(100% - 7px),70% 100%,65% calc(100% - 7px),60% 100%,55% calc(100% - 7px),50% 100%,45% calc(100% - 7px),40% 100%,35% calc(100% - 7px),30% 100%,25% calc(100% - 7px),20% 100%,15% calc(100% - 7px),10% 100%,5% calc(100% - 7px),0% 100%)}
+.stub.on{opacity:1}
+.paper.ready:not(.held) ~ .stub{animation:tug 1.4s var(--ease-io) infinite}
 .paper .bill{pointer-events:none;filter:drop-shadow(0 4px 0 #0004)}
 .paper::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;
   background:repeating-linear-gradient(90deg,var(--outline) 0 6px,transparent 6px 11px);opacity:0;transition:opacity .2s}

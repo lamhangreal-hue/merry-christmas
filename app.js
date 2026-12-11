@@ -195,32 +195,38 @@
     S.printRun(2.3); await wait(2100);
     await wait(150);
     printer.classList.remove('printing'); led.classList.remove('blink');
-    paper.classList.remove('printing'); paper.classList.add('ready');
+    paper.classList.remove('printing'); paper.classList.add('ready'); $('stub').classList.add('on');
     $('mScreen').classList.remove('busy'); $('mTitle').textContent = 'In xong'; S.beepOk();
     tell('Bill in xong. Nắm tờ bill <b>vuốt sang trái hoặc phải</b> để xé theo răng cưa.');
     tearBill();
   }
 
-  // Xé bill: kéo càng xa thì vết rách càng chạy dọc răng cưa, bill xoay quanh góc còn dính.
+  // Xé bill từ hai phía: tL là đoạn đã rách tính từ mép trái, tR từ mép phải (0..1, không liền lại).
+  // Vuốt sang phải thì vết rách bên trái chạy tiếp, vuốt sang trái thì vết rách bên phải chạy tiếp;
+  // đổi hướng lúc nào cũng được. Hai vết rách gặp nhau thì phiếu đứt hẳn.
   function tearBill() {
-    let on = false, sx = 0, sy = 0, side = 1, torn = 0, prog = 0, chunk = -1, free = false, fx = 0, fy = 0, vx = 0, vy = 0, lt = 0;
-    const zig = pr => {
+    let on = false, sx = 0, sy = 0, side = 1, tL = 0, tR = 0, baseL = 0, baseR = 0, chunk = -1, pull = 0,
+      free = false, fx = 0, fy = 0, vx = 0, vy = 0, lt = 0;
+    const zig = () => {
       const pts = [];
       for (let i = 0; i <= 20; i++) {
-        const x = i * 5, from = side > 0 ? x / 100 : (100 - x) / 100;   // vết rách bắt đầu ở mép đối diện, chạy theo chiều vuốt
-        pts.push(`${x}% ${from <= pr && i % 2 === 0 ? 7 : 0}px`);
+        const x = i * 5, cut = x / 100 <= tL + 0.001 || (100 - x) / 100 <= tR + 0.001;
+        pts.push(`${x}% ${cut && i % 2 === 0 ? 7 : 0}px`);
       }
-      paper.style.clipPath = pr > 0 ? `polygon(${pts.join(',')},100% 100%,0 100%)` : '';
+      paper.style.clipPath = tL + tR > 0 ? `polygon(${pts.join(',')},100% 100%,0 100%)` : '';
     };
-    const render = () => {
-      const ang = -side * (free ? 10 : prog * 14);
-      paper.style.transformOrigin = side > 0 ? '100% 0' : '0 0';
-      paper.style.transform = free ? `translate(${fx}px, ${fy}px) rotate(${ang}deg)` : `translate(0px, ${prog * 8}px) rotate(${ang}deg)`;
+    const render = (held = true) => {
+      // xoay quanh đầu còn dính của đoạn giấy chưa rách, phía đối diện chiều đang kéo
+      const t = side > 0 ? tL : tR, k = held ? 14 : 8;
+      const ang = -side * (free ? 10 : t * k);
+      paper.style.transformOrigin = side > 0 ? `${(1 - tR) * 100}% 0` : `${tL * 100}% 0`;
+      paper.style.transform = free ? `translate(${fx}px, ${fy}px) rotate(${ang}deg)` : `translate(0px, ${held ? pull * 8 : 0}px) rotate(${ang}deg)`;
     };
     paper.onpointerdown = e => {
       if (free) return;
-      on = true; sx = e.clientX; sy = e.clientY; S.unlock(); S.pick('paper');
-      paper.setPointerCapture(e.pointerId); paper.classList.add('held'); paper.style.transition = 'none';
+      on = true; sx = e.clientX; sy = e.clientY; baseL = tL; baseR = tR; S.unlock(); S.pick('paper');
+      try { paper.setPointerCapture(e.pointerId); } catch {}
+      paper.classList.add('held'); paper.style.transition = 'none';
     };
     paper.onpointermove = e => {
       if (!on) return;
@@ -230,22 +236,25 @@
         vx = vx * 0.4 + (nx - fx) / dt * 0.6; vy = vy * 0.4 + (ny - fy) / dt * 0.6; lt = now;
         fx = nx; fy = ny; render(); return;
       }
-      // kéo sang phải thì rách từ bên phải, sang trái thì rách từ bên trái; đổi hướng sớm thì vết rách đổi bên
-      const want = dx > 6 ? 1 : dx < -6 ? -1 : side;
-      if (want !== side && torn < 0.3) { side = want; torn = 0; chunk = -1; }
-      const bw = paper.offsetWidth || 180, d = Math.abs(dx) + Math.max(0, dy) * 0.35;
-      prog = Math.max(torn, Math.min(1, d / (bw * 0.85)));
-      const c = Math.floor(prog * 10);
+      if (dx > 6) side = 1; else if (dx < -6) side = -1;
+      const bw = paper.offsetWidth || 180;
+      pull = Math.min(1, (Math.abs(dx) + Math.max(0, dy) * 0.35) / (bw * 0.85));
+      if (side > 0) tL = Math.max(tL, Math.min(1 - tR, baseL + pull));
+      else tR = Math.max(tR, Math.min(1 - tL, baseR + pull));
+      const c = Math.floor((tL + tR) * 10);
       if (c > chunk) { chunk = c; S.ripPart(Math.min(9, c)); buzz(6); }
-      torn = Math.max(torn, prog * 0.9);   // vết rách đã chạy thì không liền lại
-      zig(prog); render();
-      if (prog >= 1) { free = true; torn = 1; zig(1); fx = dx; fy = dy; lt = performance.now(); $('feed').classList.add('free'); render(); buzz([10, 30, 10]); printer.classList.add('jolt'); }
+      zig(); render();
+      if (tL + tR >= 0.98) {
+        $('stub').style.animation = 'none'; free = true; tL = 1 - tR; zig();
+        fx = dx; fy = dy; lt = performance.now(); $('feed').classList.add('free'); render();
+        buzz([10, 30, 10]); printer.classList.add('jolt');
+      }
     };
     paper.onpointerup = paper.onpointercancel = () => {
       if (!on) return; on = false; paper.classList.remove('held');
       if (free) { paper.onpointerdown = paper.onpointermove = paper.onpointerup = paper.onpointercancel = null; tear(fx, fy, vx, vy); return; }
-      paper.style.transition = 'transform .4s var(--pop)'; prog = torn; render();
-      if (torn > 0.1) tell('Rách được một đoạn rồi. <b>Kéo tiếp</b> cho đứt hẳn.');
+      paper.style.transition = 'transform .4s var(--pop)'; pull = 0; render(false);
+      if (tL + tR > 0.1) tell('Rách được một đoạn rồi. <b>Kéo tiếp</b> sang trái hay phải đều được, cho tới khi đứt hẳn.');
     };
   }
   // Quăng bill: bay tiếp theo hướng vừa vuốt cho tới khi ra khỏi màn hình, vừa bay vừa xoay và mờ dần.
